@@ -39,10 +39,20 @@ function createViewsChartLabel(ctx) {
   return labels;
 }
 
+/**
+ * Periodo visivel no momento (day, week, month, year).
+ *
+ * Precisa viver fora da tela porque a tela e trocada inteira a cada
+ * atualizacao automatica. Sem isso, quem estivesse olhando "Mes" voltava para
+ * "Hoje" a cada 15 segundos, no meio da leitura.
+ */
+let periodoAtual = "day";
+
 // change stats period for showing charts and data
 function changeStatsPeriod(event) {
   const period = event.target.dataset.period;
   if (!period) return;
+  periodoAtual = period;
   const canvases = document.querySelector("#stats").querySelectorAll("[data-period]");
   const buttons = document.querySelector("#stats").querySelectorAll(".nav");
   if (!buttons || !canvases) return;
@@ -437,14 +447,51 @@ function mapTooltipHoverOut() {
 }
 
 // create stats charts
+/**
+ * Descarta os graficos da leva anterior.
+ *
+ * A tela e substituida inteira a cada atualizacao, entao os canvases antigos
+ * saem do documento — mas o Chart.js guarda cada instancia num registro
+ * proprio e continua segurando a referencia. Sem destruir, cada ciclo de 15
+ * segundos deixava quatro graficos orfaos na memoria; numa aba deixada aberta
+ * isso cresce sem parar.
+ */
+function descartarGraficos() {
+  if (typeof Chart === "undefined" || !Chart.instances) return;
+
+  Object.values(Chart.instances).forEach(function (grafico) {
+    try {
+      // so os que ficaram sem lugar no documento
+      if (!grafico.canvas || !document.body.contains(grafico.canvas)) {
+        grafico.destroy();
+      }
+    } catch (e) {
+      // um grafico ja destruido nao pode impedir a limpeza dos outros
+    }
+  });
+}
+
+/** Devolve a tela ao periodo que a pessoa estava olhando antes da atualizacao. */
+function restaurarPeriodo() {
+  if (periodoAtual === "day") return;
+
+  const secao = document.querySelector("#stats");
+  if (!secao) return;
+
+  const botao = secao.querySelector('.nav[data-period="' + periodoAtual + '"]');
+  if (botao) botao.click();
+}
+
 function createCharts() {
-  if (Chart === undefined) {
+  if (typeof Chart === "undefined") {
     setTimeout(function() { createCharts() }, 100);
     return;
   }
+  descartarGraficos();
   createViewsChart();
   createBrowsersChart();
   createReferrersChart();
   createOsChart();
-  feedMapData();
+  feedMapData(periodoAtual);
+  restaurarPeriodo();
 }

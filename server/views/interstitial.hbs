@@ -1,0 +1,58 @@
+{{> header}}
+
+<main class="wait">
+  {{#if show_ads}}{{> ads_slot items=ads.intersticial_topo extra="ad-slot-wait-top"}}{{/if}}
+
+  <section class="wait-box" aria-live="polite">
+    <h1>{{interstitial_heading}}</h1>
+
+    {{#if interstitial_message}}
+      <p class="wait-message">{{interstitial_message}}</p>
+    {{/if}}
+
+    {{#if target_host}}
+      <p class="wait-target">
+        Você será levado para <b>{{target_host}}</b>
+      </p>
+    {{/if}}
+
+    <div
+      id="wait-counter"
+      class="wait-counter"
+      data-seconds="{{seconds}}"
+      data-target="{{target}}"
+      data-new-tab="{{#if open_new_tab}}1{{else}}0{{/if}}"
+    >
+      <span class="wait-number">{{seconds}}</span>
+      <span class="wait-label">segundos</span>
+    </div>
+
+    <div class="wait-bar" aria-hidden="true">
+      <span id="wait-bar-fill" class="wait-bar-fill"></span>
+    </div>
+
+    {{!-- O botão é um link de verdade: se o JavaScript não rodar, ele continua
+          funcionando. O JS só o esconde durante a contagem e cuida da abertura
+          em nova aba. --}}
+    <a
+      id="wait-continue"
+      class="button primary wait-continue"
+      href="{{target}}"
+      rel="noopener noreferrer nofollow"
+    >
+      Acessar o site
+    </a>
+
+    <noscript>
+      <p class="wait-message">
+        O contador precisa de JavaScript. Use o botão acima para continuar.
+      </p>
+    </noscript>
+  </section>
+
+  {{#if show_ads}}{{> ads_slot items=ads.intersticial_meio extra="ad-slot-wait-middle"}}{{/if}}
+
+  <p class="wait-short">{{short_link}}</p>
+</main>
+
+{{> footer}}

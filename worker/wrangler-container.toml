@@ -1,0 +1,91 @@
+# Deploy do Linkify em Cloudflare Containers.
+#
+# Diferente do worker/wrangler.toml, que só coloca um cache de borda na frente
+# de um servidor que você já tem: aqui o APP roda na Cloudflare, dentro de um
+# container construído do Dockerfile do projeto.
+#
+# Antes de usar, leia a seção 3.11 do DEPLOY.md. O ponto que não dá para pular:
+# o disco do container é efêmero, então o banco TEM de ser um Postgres externo.
+# SQLite aqui perde todos os dados a cada reinício.
+#
+# Deploy:
+#   npm install -g wrangler
+#   npm install @cloudflare/containers
+#   cd worker
+#   wrangler deploy --config wrangler-container.toml
+
+name = "linkify"
+main = "container.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# AJUSTE: o domínio onde o site responde.
+[[routes]]
+pattern = "links.seudominio.com/*"
+zone_name = "seudominio.com"
+
+# ---------------------------------------------------------------- container ---
+[[containers]]
+# imagem construída a partir do Dockerfile na raiz do projeto
+image = "../Dockerfile"
+image_build_context = ".."
+class_name = "LinkifyContainer"
+
+# "basic" dá CPU e memória suficientes para o Express com os templates em
+# memória. "lite" costuma ser apertado por causa do geoip; se você desligar o
+# geoip (GEOIP_ENABLED=false) o "lite" passa a servir.
+instance_type = "basic"
+
+# Uma instância só, de propósito: o app guarda tudo em banco externo e cada
+# instância abre o próprio pool de conexões. Subir este número sem subir o
+# limite de conexões do Postgres troca um problema por outro.
+max_instances = 1
+
+# ------------------------------------------------- Durable Object do container ---
+# Todo container na Cloudflare precisa estar ligado a um Durable Object; é por
+# ele que o Worker conversa com a instância.
+[[durable_objects.bindings]]
+name = "LINKIFY"
+class_name = "LinkifyContainer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LinkifyContainer"]
+
+# ------------------------------------------------------------------- variáveis ---
+# Segredos (JWT_SECRET, DB_PASSWORD) NÃO vão aqui. Use:
+#   wrangler secret put JWT_SECRET --config wrangler-container.toml
+#   wrangler secret put DB_PASSWORD --config wrangler-container.toml
+[vars]
+NODE_ENV = "production"
+PORT = "3000"
+
+# AJUSTE: domínio público, sem https:// e sem barra final.
+DEFAULT_DOMAIN = "links.seudominio.com"
+
+TRUST_PROXY = "true"
+ENABLE_RATE_LIMIT = "true"
+
+# O geoip-lite carrega 108 MB do disco. Em container funciona, mas pesa na
+# imagem e na memória; a Cloudflare já entrega o país no cabeçalho, que o app
+# lê. Deixe desligado a menos que precise de geolocalização sem proxy.
+GEOIP_ENABLED = "false"
+
+# --- banco de dados: Postgres externo, obrigatório ---
+# O disco do container não persiste. Sem Postgres, você perde tudo a cada
+# reinício e a cada deploy.
+DB_CLIENT = "pg"
+DB_HOST = "SEU-HOST-POSTGRES"
+DB_PORT = "5432"
+DB_NAME = "linkify"
+DB_USER = "linkify"
+DB_SSL = "true"
+DB_SSL_REJECT_UNAUTHORIZED = "false"
+DB_POOL_MIN = "0"
+DB_POOL_MAX = "5"
+
+# segundos que um redirecionamento fica no cache de borda
+CACHE_TTL = "60"
+
+[observability]
+enabled = true

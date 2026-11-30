@@ -1,7 +1,7 @@
 <tr class="category">
   <th class="category-total">
     <p id="category-total">
-      Total {{title}}: <b>{{#if total includeZero=true}}{{total_formatted}}{{else}}-{{/if}}</b>
+      Total de {{label}}: <b>{{#if total includeZero=true}}{{total_formatted}}{{else}}-{{/if}}</b>
     </p>
   </th>
   <th class="category-tab">
@@ -38,7 +38,7 @@
           hx-on:htmx:before-request="event.preventDefault()"
         {{/ifEquals}}
       >
-        Users
+        Usuários
       </a>
        <a 
         id="tab-domains" 
@@ -55,7 +55,7 @@
           hx-on:htmx:before-request="event.preventDefault()"
         {{/ifEquals}}
       >
-        Domains
+        Domínios
       </a>
     </nav>
   </th>

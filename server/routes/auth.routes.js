@@ -6,6 +6,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const locals = require("../handlers/locals.handler");
 const auth = require("../handlers/auth.handler");
 const utils = require("../utils");
+const settings = require("../settings");
 const env = require("../env");
 
 const router = Router();
@@ -24,7 +25,11 @@ router.post(
 router.post(
   "/signup",
   locals.viewTemplate("partials/auth/form"),
-  auth.featureAccess([!env.DISALLOW_REGISTRATION, env.MAIL_ENABLED]),
+  // Só o cadastro aberto é exigido aqui. O SMTP deixou de ser condição:
+  // sem ele a conta é criada já ativa (ver auth.signup). Antes, uma
+  // instalação sem servidor de e-mail recusava todo cadastro com
+  // "Requisição não permitida", sem dizer o motivo nem como resolver.
+  auth.featureAccess([() => settings.get("allow_registration")]),
   validators.signup,
   asyncHandler(helpers.verify),
   helpers.rateLimit({ window: 60, limit: 5 }),
@@ -56,7 +61,7 @@ router.post(
   "/change-email",
   locals.viewTemplate("partials/settings/change_email"),
   asyncHandler(auth.jwt),
-  auth.featureAccess([env.MAIL_ENABLED]),
+  auth.featureAccess([() => settings.get("mail_enabled")]),
   validators.changeEmail,
   asyncHandler(helpers.verify),
   helpers.rateLimit({ window: 60, limit: 3 }),
@@ -74,7 +79,7 @@ router.post(
 router.post(
   "/reset-password",
   locals.viewTemplate("partials/reset_password/request_form"),
-  auth.featureAccess([env.MAIL_ENABLED]),
+  auth.featureAccess([() => settings.get("mail_enabled")]),
   validators.resetPassword,
   asyncHandler(helpers.verify),
   helpers.rateLimit({ window: 60, limit: 3 }),

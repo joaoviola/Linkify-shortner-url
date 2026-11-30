@@ -8,7 +8,7 @@
       by&nbsp;
       {{~#if user_id~}}
         <a 
-          aria-label="View user" 
+          aria-label="Ver usuário" 
           data-tooltip="View user" 
           hx-get="/api/users/admin"
           hx-target="closest table"
@@ -24,7 +24,7 @@
         {{else}}
           &nbsp;(
           <a 
-            aria-label="View domains" 
+            aria-label="Ver domínios" 
             data-tooltip="View domains" 
             hx-get="/api/domains/admin"
             hx-target="closest table"
@@ -33,12 +33,12 @@
             hx-indicator="closest table"
             hx-vals='{"user":"{{email}}"}'
           >
-            view domains
+            ver domínios
           </a>)
         {{/ifEquals}}
       {{~else~}}
         <a 
-          aria-label="View system domains" 
+          aria-label="Ver domínios do sistema" 
           data-tooltip="View system domains" 
           hx-get="/api/domains/admin"
           hx-target="closest table"
@@ -59,7 +59,7 @@
         {{homepage}}
       </a>
     {{else}}
-      No homepage
+      Não homepage
     {{/if}}
   </td>
   <td class="domains-created-at">
@@ -71,7 +71,7 @@
     {{else}}
       <a
         data-tooltip="View links"
-        aria-label="View links"
+        aria-label="Ver links"
         hx-get="/api/links/admin"
         hx-target="closest table"
         hx-swap="outerHTML" 

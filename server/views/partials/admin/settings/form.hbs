@@ -1,0 +1,183 @@
+<div id="site-settings-form">
+  <nav class="settings-tabs" aria-label="Grupos de configuração">
+    {{#each groups}}
+      <a
+        class="settings-tab {{#if is_active}}is-active{{/if}}"
+        href="/admin/settings?grupo={{id}}"
+        hx-get="/admin/settings?grupo={{id}}"
+        hx-target="#site-settings-form"
+        hx-select="#site-settings-form"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+      >{{label}}</a>
+    {{/each}}
+  </nav>
+
+  {{#if saved}}
+    <p class="settings-saved">
+      <span>{{> icons/check}}</span>
+      Configurações salvas.
+    </p>
+  {{/if}}
+
+  <form
+    class="settings-form"
+    hx-post="/api/admin/settings"
+    hx-target="#site-settings-form"
+    hx-swap="outerHTML"
+    hx-sync="this:abort"
+  >
+    <input type="hidden" name="grupo" value="{{group}}" />
+    {{!-- lista as chaves do grupo: checkbox desmarcado não é enviado pelo
+          navegador, então o servidor precisa saber quais campos existiam --}}
+    <input type="hidden" name="campos" value="{{#each fields}}{{key}}{{#unless @last}},{{/unless}}{{/each}}" />
+
+    {{#each fields}}
+      <div class="settings-field {{#if error}}has-error{{/if}}">
+        {{#if is_boolean}}
+          <label class="checkbox">
+            <input type="checkbox" name="{{key}}" {{#if value}}checked{{/if}} />
+            <span>{{label}}</span>
+          </label>
+        {{else if is_password}}
+          <label for="set-{{key}}">{{label}}</label>
+          <input
+            type="password"
+            id="set-{{key}}"
+            name="{{key}}"
+            value=""
+            autocomplete="new-password"
+            placeholder="{{#if has_value}}(senha salva — deixe em branco para manter){{else}}(nenhuma senha salva){{/if}}"
+          />
+        {{else}}
+          <label for="set-{{key}}">{{label}}</label>
+          {{#if is_textarea}}
+            <textarea
+              id="set-{{key}}"
+              name="{{key}}"
+              rows="5"
+              spellcheck="false"
+            >{{value}}</textarea>
+          {{else if is_locked}}
+            {{!-- Campo travado: começa somente leitura e precisa de um clique
+                  para liberar. Vale para o domínio principal e o domínio dos
+                  links — alterá-los sem perceber faz todos os links do site
+                  passarem a exibir um endereço errado, e o sintoma não aponta
+                  para a causa. --}}
+            <div class="settings-locked" data-locked="1">
+              <input
+                type="text"
+                id="set-{{key}}"
+                name="{{key}}"
+                value="{{value}}"
+                readonly
+              />
+              <button
+                type="button"
+                class="button settings-unlock"
+                onclick="destravarCampo(this)"
+                title="Liberar este campo para edição"
+              >
+                <span>{{> icons/key}}</span>
+                Destravar
+              </button>
+            </div>
+          {{else}}
+            <input
+              type="text"
+              id="set-{{key}}"
+              name="{{key}}"
+              value="{{value}}"
+            />
+          {{/if}}
+        {{/if}}
+
+        {{#if help}}<p class="settings-help">{{help}}</p>{{/if}}
+        {{#if error}}<p class="error">{{error}}</p>{{/if}}
+      </div>
+    {{/each}}
+
+    <div class="settings-actions">
+      <button type="submit" class="primary">
+        <span>{{> icons/check}}</span>
+        <span>{{> icons/spinner}}</span>
+        Salvar
+      </button>
+    </div>
+  </form>
+
+  {{#ifEquals group "anuncios"}}
+    {{!-- O gerenciador de redes carrega sozinho, por htmx. Assim esta view não
+          precisa receber a lista de redes no contexto, e o painel de
+          configurações segue sendo gerado só a partir do catálogo. --}}
+    <div
+      id="ads-manager"
+      hx-get="/api/admin/anuncios"
+      hx-trigger="load once"
+      hx-swap="outerHTML"
+    >
+      <p class="settings-help">Carregando redes de anúncio...</p>
+    </div>
+  {{/ifEquals}}
+
+  {{#ifEquals group "modelos"}}
+    {{!-- A prévia abre em aba nova e mostra a mensagem montada exatamente como
+          sai no envio. Sem ela, conferir uma alteração de texto exigiria
+          disparar um e-mail real a cada ajuste. --}}
+    <div class="settings-previa">
+      <h2>Ver como fica</h2>
+      <p class="settings-help">
+        Salve primeiro. A prévia usa os textos já salvos e o endereço do botão
+        aparece com um código de exemplo.
+      </p>
+      <div class="settings-previa-links">
+        <a class="button" target="_blank" rel="noopener" href="/api/admin/settings/previa-email/verify">
+          <span>{{> icons/eye}}</span> Confirmação de conta
+        </a>
+        <a class="button" target="_blank" rel="noopener" href="/api/admin/settings/previa-email/reset">
+          <span>{{> icons/eye}}</span> Redefinição de senha
+        </a>
+        <a class="button" target="_blank" rel="noopener" href="/api/admin/settings/previa-email/change">
+          <span>{{> icons/eye}}</span> Troca de e-mail
+        </a>
+      </div>
+    </div>
+  {{/ifEquals}}
+
+  {{#ifEquals group "email"}}
+    {{!-- O teste fica fora do formulário de cima para não enviar os campos
+          junto: ele usa o que já está salvo, que é exatamente o que o site vai
+          usar na prática. --}}
+    <form
+      class="settings-form settings-test"
+      hx-post="/api/admin/settings/testar-email"
+      hx-target="#smtp-teste-resultado"
+      hx-swap="innerHTML"
+      hx-sync="this:abort"
+    >
+      <h2>Testar o envio</h2>
+      <p class="settings-help">
+        Salve as configurações acima primeiro. O teste usa o que está salvo e
+        envia uma mensagem real para o endereço informado.
+      </p>
+      <div class="settings-field">
+        <label for="smtp-teste-destino">Enviar um e-mail de teste para</label>
+        <input
+          type="email"
+          id="smtp-teste-destino"
+          name="destino"
+          placeholder="seu@email.com"
+          required
+        />
+      </div>
+      <div class="settings-actions">
+        <button type="submit" class="secondary">
+          <span>{{> icons/send}}</span>
+          <span>{{> icons/spinner}}</span>
+          Enviar teste
+        </button>
+      </div>
+      <div id="smtp-teste-resultado" aria-live="polite"></div>
+    </form>
+  {{/ifEquals}}
+</div>

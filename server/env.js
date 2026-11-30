@@ -33,6 +33,9 @@ const spec = {
   LINK_LENGTH: num({ default: 6 }),
   LINK_CUSTOM_ALPHABET: str({ default: "abcdefghkmnpqrstuvwxyzABCDEFGHKLMNPQRSTUVWXYZ23456789" }),
   TRUST_PROXY: bool({ default: true }),
+  // O geoip-lite carrega 108 MB de bases do disco. Desligue em serverless e
+  // deixe o país vir do cabeçalho do proxy (CF-IPCountry, x-vercel-ip-country).
+  GEOIP_ENABLED: bool({ default: true }),
   DB_CLIENT: str({ choices: supportedDBClients, default: "better-sqlite3" }),
   DB_FILENAME: str({ default: "db/data" }),
   DB_HOST: str({ default: "localhost" }),
@@ -41,6 +44,11 @@ const spec = {
   DB_USER: str({ default: "postgres" }),
   DB_PASSWORD: str({ default: "" }),
   DB_SSL: bool({ default: false }),
+  // Postgres gerenciado (Supabase, Neon) costuma exigir desligar a validação do
+  // certificado, porque a cadeia do pooler não é validável pelo driver.
+  DB_SSL_REJECT_UNAUTHORIZED: bool({ default: true }),
+  // alternativa melhor: o certificado da autoridade, em PEM
+  DB_SSL_CA: str({ default: "" }),
   DB_POOL_MIN: num({ default: 0 }),
   DB_POOL_MAX: num({ default: 10 }),
   REDIS_ENABLED: bool({ default: false }),

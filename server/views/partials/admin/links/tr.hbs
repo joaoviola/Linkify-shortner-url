@@ -7,7 +7,7 @@
       by&nbsp;
       {{~#if user_id~}}
         <a 
-          aria-label="View user" 
+          aria-label="Ver usuário" 
           data-tooltip="View user" 
           hx-get="/api/users/admin"
           hx-target="closest table"
@@ -23,7 +23,7 @@
         {{else}}
           &nbsp;(
           <a 
-            aria-label="View links by this user" 
+            aria-label="Ver links deste usuário" 
             data-tooltip="View links by this user" 
             hx-get="/api/links/admin"
             hx-target="closest table"
@@ -32,12 +32,12 @@
             hx-indicator="closest table"
             hx-vals='{"user":"{{email}}"}'
           >
-            view links
+            ver links
           </a>)
         {{/ifEquals}}
       {{~else~}}
         <a 
-          aria-label="View anonymous links" 
+          aria-label="Ver links anônimos" 
           data-tooltip="View anonymous links" 
           hx-get="/api/links/admin"
           hx-target="closest table"
@@ -46,7 +46,7 @@
           hx-indicator="closest table"
           hx-vals='{"anonymous":"true"}'
         >
-          Anonymous
+          Anônimo
         </a>
       {{~/if~}}
       &nbsp;{{~#if description~}}· {{description}}{{~/if}}
@@ -56,7 +56,7 @@
     {{relative_created_at}}
     {{#if relative_expire_in}}
       <p class="description">
-        Expires in {{relative_expire_in}}
+        Expira em {{relative_expire_in}}
       </p>
     {{/if}}
   </td>
@@ -64,7 +64,7 @@
     <div class="short-link-wrapper">
       <div class="clipboard small">
         <button 
-          aria-label="Copy" 
+          aria-label="Copiar" 
           hx-on:click="handleShortURLCopyLink(this);"
           data-url="{{link.url}}"
         >
@@ -76,7 +76,7 @@
     </div>
     <p class="description">
       <a 
-        aria-label="View links by this domain" 
+        aria-label="Ver links deste domínio" 
         data-tooltip="View links by this domain" 
         hx-get="/api/links/admin"
         hx-target="closest table"

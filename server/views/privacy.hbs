@@ -1,0 +1,74 @@
+{{> header}}
+<section id="terms" class="section-container">
+  <h3>Política de privacidade — {{default_domain}}</h3>
+
+  {{#if privacy_content}}
+    {{!-- texto escrito pelo admin em /admin/settings --}}
+    {{paragraphs privacy_content}}
+  {{else}}
+    {{!-- texto padrão, descrevendo o que o app realmente coleta --}}
+    <p>
+      Esta política explica quais dados o {{site_name}} coleta, por que coleta e
+      o que faz com eles. Ela vale para o site
+      <a href="https://{{default_domain}}">https://{{default_domain}}</a> e para
+      todos os links curtos gerados por ele.
+    </p>
+
+    <h4>Dados de quem cria uma conta</h4>
+    <p>
+      Guardamos seu endereço de e-mail e sua senha. A senha nunca é armazenada
+      como você digitou: fica salva apenas como um resumo criptográfico (bcrypt),
+      que não permite recuperar o texto original. O e-mail é usado para
+      confirmar o cadastro, redefinir a senha e falar com você sobre a conta.
+    </p>
+
+    <h4>Dados de cada clique em um link curto</h4>
+    <p>
+      Quando alguém abre um link encurtado, registramos data e hora, endereço
+      IP, navegador, sistema operacional, país e o site de onde a pessoa veio.
+      Esses dados alimentam as estatísticas mostradas ao dono do link.
+    </p>
+    <p>
+      O endereço IP é usado para identificar o país e para limitar abuso. As
+      estatísticas são agregadas por hora: o dono do link vê totais e
+      distribuições, não o histórico de visitantes individuais.
+    </p>
+
+    <h4>Cookies</h4>
+    <p>
+      Usamos um cookie para manter você conectado. Os detalhes, incluindo os
+      cookies que as redes de anúncio podem definir, estão na
+      <a href="/cookies">política de cookies</a>.
+    </p>
+
+    <h4>Com quem compartilhamos</h4>
+    <p>
+      Não vendemos seus dados. Eles são compartilhados apenas com os serviços
+      necessários para o site funcionar — hospedagem, banco de dados, envio de
+      e-mail e, quando houver anúncios, as redes de publicidade — e quando a lei
+      ou uma ordem judicial exigir.
+    </p>
+
+    <h4>Por quanto tempo guardamos</h4>
+    <p>
+      Os dados da conta ficam enquanto a conta existir. Ao excluir sua conta,
+      seus links e as estatísticas deles são apagados junto. Links com prazo de
+      validade são removidos automaticamente quando expiram.
+    </p>
+
+    <h4>Seus direitos</h4>
+    <p>
+      Você pode acessar, corrigir e excluir seus dados a qualquer momento pela
+      página de configurações da conta. A exclusão da conta é definitiva e não
+      tem como ser desfeita.
+    </p>
+
+    {{#if contact_email}}
+      <p>
+        Dúvidas sobre esta política podem ser enviadas para
+        <b>{{contact_email}}</b>.
+      </p>
+    {{/if}}
+  {{/if}}
+</section>
+{{> footer}}

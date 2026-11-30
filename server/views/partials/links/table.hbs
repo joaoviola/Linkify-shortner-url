@@ -1,19 +1,25 @@
 <section id="main-table-wrapper">
-  <h2>Recent shortened links.</h2>
-  <table 
+  <h2>Links encurtados recentemente.</h2>
+  <table
     hx-get="/api/links"
     hx-target="tbody"
-    hx-swap="outerHTML" 
+    hx-swap="outerHTML"
     hx-select="tbody"
     hx-disinherit="*"
     hx-include=".links-controls"
     hx-params="not total"
     hx-sync="this:replace"
-    hx-select-oob="#total" 
+    hx-select-oob="#total"
+    {{!-- "every 15s" é o rastreio ao vivo: sem ele a tabela carregava uma vez
+          e ficava parada, então um clique que acabava de acontecer só aparecia
+          depois de recarregar a página na mão. O htmx pausa o intervalo
+          enquanto a aba está em segundo plano, então não vira consulta à toa
+          com o site aberto e esquecido. --}}
     hx-trigger="
-      load once, 
-      reloadMainTable from:body, 
-      click delay:100ms from:button.nav, 
+      load once,
+      every 15s,
+      reloadMainTable from:body,
+      click delay:100ms from:button.nav,
       input changed delay:500ms from:[name='search']"
     hx-on:htmx:after-on-load="updateLinksNav()"
   >

@@ -1,0 +1,107 @@
+<div id="ads-manager">
+  {{#if aviso_ok}}
+    <p class="settings-saved">
+      <span>{{> icons/check}}</span>
+      {{aviso_ok}}
+    </p>
+  {{/if}}
+
+  <div class="ads-header">
+    <div>
+      <h2>Redes de anúncio</h2>
+      <p class="settings-help">
+        Os códigos ficam guardados e só aparecem ao clicar em Editar. Para parar
+        de exibir uma rede sem perder o código, use <b>Desativar</b> — não
+        Excluir.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="button primary"
+      hx-get="/api/admin/anuncios/nova"
+      hx-target="#ads-manager"
+      hx-swap="outerHTML"
+    >
+      <span>{{> icons/plus}}</span>
+      Adicionar rede
+    </button>
+  </div>
+
+  {{#if tem_rede}}
+    <ul class="ads-list">
+      {{#each networks}}
+        <li class="ads-item {{#unless enabled}}is-off{{/unless}}">
+          <span class="ads-logo" style="background: {{provider_cor}}" aria-hidden="true">{{provider_sigla}}</span>
+
+          <div class="ads-info">
+            <p class="ads-name">
+              {{name}}
+              {{#unless enabled}}<span class="ads-badge">desativada</span>{{/unless}}
+            </p>
+            <p class="ads-meta">
+              {{provider_label}} &middot; {{position_label}}
+              {{#if tem_head}} &middot; com script de inicialização{{/if}}
+            </p>
+          </div>
+
+          <div class="ads-actions">
+            <button
+              type="button"
+              class="button"
+              title="{{#if enabled}}Desativar sem apagar o código{{else}}Ativar novamente{{/if}}"
+              hx-post="/api/admin/anuncios/{{id}}/alternar"
+              hx-target="#ads-manager"
+              hx-swap="outerHTML"
+            >
+              {{#if enabled}}Desativar{{else}}Ativar{{/if}}
+            </button>
+            <button
+              type="button"
+              class="button secondary"
+              title="Ver e alterar os códigos"
+              hx-get="/api/admin/anuncios/{{id}}/editar"
+              hx-target="#ads-manager"
+              hx-swap="outerHTML"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              class="button danger"
+              title="Excluir de vez, apagando o código"
+              hx-get="/api/admin/anuncios/{{id}}/confirmar-exclusao"
+              hx-target="#ads-dialog .content-wrapper"
+              hx-on:click="openDialog('ads-dialog')"
+              hx-indicator="#ads-dialog"
+            >
+              Excluir
+            </button>
+          </div>
+        </li>
+      {{/each}}
+    </ul>
+  {{else}}
+    <div class="ads-empty">
+      <p>Nenhuma rede cadastrada ainda.</p>
+      <p class="settings-help">
+        Escolha por onde começar — os campos de cada uma vêm com a ajuda certa:
+      </p>
+      <div class="ads-quick">
+        {{#each providers}}
+          <button
+            type="button"
+            class="ads-quick-item"
+            hx-get="/api/admin/anuncios/nova?provider={{id}}"
+            hx-target="#ads-manager"
+            hx-swap="outerHTML"
+          >
+            <span class="ads-logo" style="background: {{cor}}" aria-hidden="true">{{sigla}}</span>
+            {{label}}
+          </button>
+        {{/each}}
+      </div>
+    </div>
+  {{/if}}
+
+  {{> links/dialog/frame id="ads-dialog"}}
+</div>

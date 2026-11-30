@@ -10,7 +10,7 @@
 >
   <div class="inputs">
     <label class="{{#if errors.address}}error{{/if}}">
-      Address:
+      Endereço:
       <input 
         id="address" 
         name="address" 
@@ -23,11 +23,11 @@
       {{#if errors.address}}<p class="error">{{errors.address}}</p>{{/if}}
     </label>
     <label class="{{#if errors.homepage}}error{{/if}}">
-      Homepage (Optional):
+      Página inicial (opcional):
       <input 
         id="homepage" 
         name="homepage" 
-        placeholder="Homepage URL" 
+        placeholder="URL da página inicial" 
         type="text" 
         hx-preserve="true" 
 
@@ -37,7 +37,7 @@
   </div>
   <p>
     <small>
-      If you leave homepage empty, <b>yoursite.com</b> will be redirected to <b>{{default_domain}}</b>.
+      Se deixar a página inicial em branco, <b>yoursite.com</b> será redirecionado para <b>{{default_domain}}</b>.
     </small>
   </p>
   <div class="buttons-wrapper">
@@ -45,11 +45,11 @@
       document.querySelector('.show-domain-form').classList.remove('hidden');
       document.querySelector('#add-domain').remove();
     ">
-      Cancel
+      Cancelar
     </button>
     <button type="submit" class="primary">
       <span>{{> icons/plus}}</span>
-      Add domain
+      Adicionar domínio
     </button>
   </div>
   {{> icons/spinner}}

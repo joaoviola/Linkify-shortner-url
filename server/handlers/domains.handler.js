@@ -45,7 +45,7 @@ async function addAdmin(req, res) {
     return;
   }
   
-  return res.status(200).send({ message: "The domain has been added successfully." });
+  return res.status(200).send({ message: "Domínio cadastrado com sucesso." });
 };
 
 async function remove(req, res) {
@@ -55,7 +55,7 @@ async function remove(req, res) {
   });
 
   if (!domain) {
-    throw new CustomError("Could not delete the domain.", 400);
+    throw new CustomError("Não foi possível excluir o domínio.", 400);
   }
   
   const [updatedDomain] = await query.domain.update(
@@ -64,7 +64,7 @@ async function remove(req, res) {
   );
 
   if (!updatedDomain) {
-    throw new CustomError("Could not delete the domain.", 500);
+    throw new CustomError("Não foi possível excluir o domínio.", 500);
   }
 
   if (env.REDIS_ENABLED) {
@@ -91,7 +91,7 @@ async function removeAdmin(req, res) {
   const domain = await query.domain.find({ id });
 
   if (!domain) {
-    throw new CustomError("Could not find the domain.", 400);
+    throw new CustomError("Domínio não encontrado.", 400);
   }
 
   if (links) {
@@ -135,7 +135,7 @@ async function getAdmin(req, res) {
   if (req.isHTML) {
     res.render("partials/admin/domains/table", {
       total,
-      total_formatted: total.toLocaleString("en-US"),
+      total_formatted: total.toLocaleString("pt-BR"),
       limit,
       skip,
       table_domains: domains,
@@ -163,11 +163,11 @@ async function ban(req, res) {
   const domain = await query.domain.find({ id });
 
   if (!domain) {
-    throw new CustomError("No domain has been found.", 400);
+    throw new CustomError("Nenhum domínio encontrado.", 400);
   }
 
   if (domain.banned) {
-    throw new CustomError("Domain has been banned already.", 400);
+    throw new CustomError("Este domínio já está bloqueado.", 400);
   }
 
   const tasks = [];
@@ -187,7 +187,7 @@ async function ban(req, res) {
   
   // 5. wait for all tasks to finish
   await Promise.all(tasks).catch((err) => {
-    throw new CustomError("Couldn't ban entries.");
+    throw new CustomError("Não foi possível bloquear os registros.");
   });
 
   // 6. send response
@@ -200,7 +200,7 @@ async function ban(req, res) {
     return;
   }
 
-  return res.status(200).send({ message: "Banned domain successfully." });
+  return res.status(200).send({ message: "Domínio bloqueado." });
 }
 
 module.exports = {

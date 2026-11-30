@@ -1,0 +1,56 @@
+{{> header}}
+<section id="terms" class="section-container">
+  <h3>Política de cookies — {{default_domain}}</h3>
+
+  {{#if cookies_content}}
+    {{!-- texto escrito pelo admin em /admin/settings --}}
+    {{paragraphs cookies_content}}
+  {{else}}
+    {{!-- texto padrão, listando os cookies que o app realmente usa --}}
+    <p>
+      Cookie é um arquivo pequeno que um site guarda no seu navegador. Esta
+      página lista os que o {{site_name}} usa e para quê.
+    </p>
+
+    <h4>Cookie necessário</h4>
+    <p>
+      <b>token</b> — guarda sua sessão depois que você entra, para não precisar
+      digitar a senha em cada página. Dura sete dias e é marcado como
+      <i>httpOnly</i>, ou seja, nenhum script da página consegue ler o seu
+      conteúdo. Sem ele não é possível manter o login.
+    </p>
+    <p>
+      Este cookie não acompanha você em outros sites e não é usado para
+      publicidade.
+    </p>
+
+    <h4>Cookies de medição</h4>
+    <p>
+      As estatísticas dos links não dependem de cookie: a contagem acontece no
+      servidor, no momento do redirecionamento. Se o administrador configurar
+      uma ferramenta de análise, os cookies dela seguem a política do próprio
+      fornecedor.
+    </p>
+
+    {{#if show_ads}}
+      <h4>Cookies de publicidade</h4>
+      <p>
+        Este site exibe anúncios. As redes de publicidade podem definir cookies
+        próprios para medir audiência e personalizar os anúncios que você vê.
+        Esses cookies são das redes, não nossos, e seguem as políticas delas.
+      </p>
+      <p>
+        Você pode desativar a personalização de anúncios do Google em
+        <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>.
+      </p>
+    {{/if}}
+
+    <h4>Como recusar ou apagar</h4>
+    <p>
+      Todo navegador permite bloquear e apagar cookies nas configurações.
+      Bloqueando o cookie de sessão você continua podendo abrir links curtos,
+      mas não conseguirá entrar na sua conta.
+    </p>
+  {{/if}}
+</section>
+{{> footer}}

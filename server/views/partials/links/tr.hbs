@@ -13,14 +13,14 @@
     {{relative_created_at}}
     {{#if relative_expire_in}}
       <p class="description">
-        Expires in {{relative_expire_in}}
+        Expira em {{relative_expire_in}}
       </p>
     {{/if}}
   </td>
   <td class="short-link right-fade">
     <div class="clipboard small">
-      <button 
-        aria-label="Copy" 
+      <button
+        aria-label="Copiar"
         hx-on:click="handleShortURLCopyLink(this);"
         data-url="{{link.url}}"
       >
@@ -33,7 +33,12 @@
     </a>
   </td>
   <td class="views">
-    {{visit_count}}
+    <span class="visit-count">{{visit_count}}</span>
+    {{#if visit_bar}}
+      <span class="visit-bar" aria-hidden="true">
+        <span class="visit-bar-fill" style="width: {{visit_bar}}%"></span>
+      </span>
+    {{/if}}
   </td>
     {{> links/actions}}
 </tr>

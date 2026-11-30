@@ -1,5 +1,16 @@
 <section id="main-table-wrapper" class="admin-table-wrapper">
-  <h2 id="admin-table-title">Recent shortened links.</h2>
-  {{> admin/links/table onload=true}}
+  {{!-- o texto é substituído pelo partial da tabela, via hx-swap-oob --}}
+  <h2 id="admin-table-title">Carregando...</h2>
+  {{!-- a aba inicial vem da URL (/admin?aba=usuarios), para o menu lateral
+        conseguir abrir cada lista direto --}}
+  {{#if tab_usuarios}}
+    {{> admin/users/table onload=true}}
+  {{/if}}
+  {{#if tab_dominios}}
+    {{> admin/domains/table onload=true}}
+  {{/if}}
+  {{#if tab_links}}
+    {{> admin/links/table onload=true}}
+  {{/if}}
   {{> admin/dialog/frame}}
 </section>

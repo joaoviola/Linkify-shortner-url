@@ -1,10 +1,10 @@
 <div class="content">
-  <h2>Delete domain?</h2>
+  <h2>Excluir domínio?</h2>
   <p>
-    Are you sure do you want to delete the domain &quot;<b>{{address}}</b>&quot;?
+    Tem certeza de que quer excluir o domínio &quot;<b>{{address}}</b>&quot;?
   </p>
   <div class="buttons">
-    <button type="button" hx-on:click="closeDialog()">Cancel</button>
+    <button type="button" hx-on:click="closeDialog()">Cancelar</button>
     <button 
       type="button"
       class="danger confirm" 
@@ -17,7 +17,7 @@
       hx-select-oob="#dialog-error"
     >
       <span>{{> icons/trash}}</span>
-      Delete
+      Excluir
     </button>
     {{> icons/spinner}}
   </div>

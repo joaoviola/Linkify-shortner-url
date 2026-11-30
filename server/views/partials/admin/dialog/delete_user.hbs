@@ -1,11 +1,11 @@
 <div class="content">
-  <h2>Delete user?</h2>
+  <h2>Excluir usuário?</h2>
   <p>
-    Are you sure do you want to delete the user &quot;<b>{{email}}</b>&quot;?<br/>
-    <b>All their data including their links</b> will be deleted.
+    Tem certeza de que quer excluir o usuário &quot;<b>{{email}}</b>&quot;?<br/>
+    <b>Todos os dados da conta, incluindo os links,</b> serão excluídos.
   </p>
   <div class="buttons">
-    <button type="button" hx-on:click="closeDialog()">Cancel</button>
+    <button type="button" hx-on:click="closeDialog()">Cancelar</button>
     <button 
       type="button"
       class="danger confirm" 
@@ -18,7 +18,7 @@
       hx-select-oob="#dialog-error"
     >
       <span>{{> icons/trash}}</span>
-      Delete
+      Excluir
     </button>
     {{> icons/spinner}}
   </div>

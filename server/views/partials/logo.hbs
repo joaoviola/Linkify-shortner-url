@@ -1,0 +1,16 @@
+{{!--
+  A marca entra como SVG em linha, não como <img>.
+
+  O motivo é o currentColor: dentro de um <img> o SVG é um documento isolado e
+  não enxerga a cor do texto ao redor, então a marca ficaria com uma cor fixa
+  no arquivo e brigaria com a cor de destaque escolhida no painel. Em linha,
+  ela herda a cor de quem a contém — no cabeçalho claro fica azul, no menu
+  lateral escuro fica clara, sem um segundo arquivo.
+--}}
+<svg class="marca" viewBox="0 0 48 48" width="{{#if tamanho}}{{tamanho}}{{else}}24{{/if}}" height="{{#if tamanho}}{{tamanho}}{{else}}24{{/if}}" aria-hidden="true" focusable="false">
+  <g fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+    <path d="M19 29 29 19" />
+    <path d="M24.5 13.5 29 9a9.2 9.2 0 0 1 13 13l-4.5 4.5" />
+    <path d="M23.5 34.5 19 39A9.2 9.2 0 0 1 6 26l4.5-4.5" />
+  </g>
+</svg>

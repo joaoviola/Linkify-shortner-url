@@ -1,5 +1,5 @@
 <thead>
-  {{> admin/table_tab title='domains'}}
+  {{> admin/table_tab title='domains' label='domínios'}}
   <tr class="controls domains-controls with-filters">
     <th class="filters">
       <div>
@@ -8,7 +8,7 @@
             id="search" 
             name="search" 
             type="text" 
-            placeholder="Search domain..." 
+            placeholder="Buscar domínio..." 
             class="table-input search admin" 
             hx-on:input="onSearchChange(event)" 
             hx-on:keyup="resetTableNav()"
@@ -16,7 +16,7 @@
           />
           <button 
             type="button" 
-            aria-label="Clear search" 
+            aria-label="Limpar busca" 
             class="clear" 
             onclick="clearSeachInput(event)"
           >
@@ -28,7 +28,7 @@
             id="search_user" 
             name="user" 
             type="text" 
-            placeholder="Search user..." 
+            placeholder="Buscar usuário..." 
             class="table-input search admin" 
             hx-on:input="onSearchChange(event)" 
             hx-on:keyup="resetTableNav()"
@@ -36,7 +36,7 @@
           />
           <button 
             type="button" 
-            aria-label="Clear user" 
+            aria-label="Limpar usuário" 
             class="clear" 
             onclick="clearSeachInput(event)"
           >
@@ -44,21 +44,21 @@
           </button>
         </div>
         <select id="domains-select-banned" name="banned" class="table-input ban" hx-on:change="resetTableNav()">
-          <option value="" selected>Banned...</option>
-          <option value="true">Banned</option>
-          <option value="false">Not banned</option>
+          <option value="" selected>Bloqueado...</option>
+          <option value="true">Bloqueado</option>
+          <option value="false">Não bloqueado</option>
         </select>
       </div>
       <div>
         <select id="domains-select-links" name="links" class="table-input links" hx-on:change="resetTableNav()">
           <option value="" selected>Links...</option>
-          <option value="true" {{#ifEquals query.links 'true'}}selected{{/ifEquals}}>With links</option>
-          <option value="false" {{#ifEquals query.links 'true'}}selected{{/ifEquals}}>No links</option>
+          <option value="true" {{#ifEquals query.links 'true'}}selected{{/ifEquals}}>Com links</option>
+          <option value="false" {{#ifEquals query.links 'true'}}selected{{/ifEquals}}>Nenhum link</option>
         </select>
         <select id="domains-select-owner" name="owner" class="table-input owner" hx-on:change="resetTableNav()">
-          <option value="" selected>Owner...</option>
-          <option value="true" {{#ifEquals query.owner 'true'}}selected{{/ifEquals}}>With owner</option>
-          <option value="false" {{#ifEquals query.owner 'true'}}selected{{/ifEquals}}>No owner</option>
+          <option value="" selected>Dono...</option>
+          <option value="true" {{#ifEquals query.owner 'true'}}selected{{/ifEquals}}>Com dono</option>
+          <option value="false" {{#ifEquals query.owner 'true'}}selected{{/ifEquals}}>Sem dono</option>
         </select>
         <input id="total" name="total" type="hidden" value="{{total}}" />
         <input id="limit" name="limit" type="hidden" value="10" />
@@ -71,7 +71,7 @@
           hx-indicator="#admin-table-dialog"
         >
           <span>{{> icons/plus}}</span>
-          Add domain
+          Adicionar domínio
         </button>
       </div>
     </th>
@@ -79,10 +79,10 @@
   </tr>
   <tr>
     <th class="domains-id">ID</th>
-    <th class="domains-address">Address</th>
-    <th class="domains-homepage">Homepage</th>
-    <th class="domains-created-at">Created at</th>
-    <th class="domains-links-count">Total links</th>
+    <th class="domains-address">Endereço</th>
+    <th class="domains-homepage">Página inicial</th>
+    <th class="domains-created-at">Criado em</th>
+    <th class="domains-links-count">Total de links</th>
     <th class="domains-actions"></th>
   </tr>
 </thead>

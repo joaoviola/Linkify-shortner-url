@@ -10,12 +10,12 @@
   {{else}}
     <div class="inputs-wrapper">
       <label>
-        Email address:
+        E-mail:
         <input 
           id="reset-password-email" 
           name="email" 
           type="email" 
-          placeholder="Email address..."
+          placeholder="E-mail..."
           hx-preserve="true"
           class="{{#if errors.email}}error{{/if}}"
           required 
@@ -23,7 +23,7 @@
       </label>
       <button type="submit" class="primary">
         <span>{{> icons/spinner}}</span>
-        Reset password
+        Redefinir senha
       </button>
     </div>
     {{#if error}}<p class="error">{{error}}</p>{{/if}}

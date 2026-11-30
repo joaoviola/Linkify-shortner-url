@@ -1,18 +1,18 @@
 <td class="actions">
   {{#if password}}
-    <button class="action password" disabled="true" data-tooltip="Password protected">
+    <button class="action password" disabled="true" data-tooltip="Protegido por senha">
       {{> icons/key}}
     </button>
   {{/if}}
   {{#if banned}}
-    <button class="action banned" disabled="true" data-tooltip="Banned">
+    <button class="action banned" disabled="true" data-tooltip="Bloqueado">
       {{> icons/stop}}
     </button>
   {{/if}}
   <a
     class="button action stats"
     href="/stats?id={{id}}"
-    title="Stats"
+    title="Estatísticas"
     class="action stats"
   >
     {{> icons/chart}}
@@ -21,14 +21,18 @@
     class="action qrcode"
     hx-on:click="handleQRCode(this, 'link-dialog')"
     data-url="{{link.url}}"
+    title="Ver QR Code"
+    aria-label="Ver QR Code"
   >
     {{> icons/qrcode}}
   </button>
-  <button 
+  <button
     class="action edit"
+    title="Editar link"
+    aria-label="Editar link"
     hx-trigger="click queue:none"
     hx-ext="path-params"
-    hx-get="/link/edit/{id}" 
+    hx-get="/link/edit/{id}"
     hx-vals='{"id":"{{id}}"}'
     hx-swap="beforeend"
     hx-target="next tr.edit"
@@ -46,12 +50,14 @@
   >
     {{> icons/pencil}}
   </button>
-  <button 
-    class="action delete" 
-    hx-on:click='openDialog("link-dialog")' 
-    hx-get="/confirm-link-delete" 
-    hx-target="#link-dialog .content-wrapper" 
-    hx-indicator="#link-dialog" 
+  <button
+    class="action delete"
+    hx-on:click='openDialog("link-dialog")'
+    hx-get="/confirm-link-delete"
+    title="Excluir link"
+    aria-label="Excluir link"
+    hx-target="#link-dialog .content-wrapper"
+    hx-indicator="#link-dialog"
     hx-vals='{"id":"{{id}}"}'
   >
     {{> icons/trash}}

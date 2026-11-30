@@ -1,16 +1,16 @@
 <div class="content">
-  <h2>Ban link?</h2>
+  <h2>Bloquear link?</h2>
   <p>
-    Are you sure do you want to ban the link &quot;<b>{{link}}</b>&quot;?
+    Tem certeza de que quer bloquear o link &quot;<b>{{link}}</b>&quot;?
   </p>
   <div class="ban-checklist">
     <label class="checkbox">
       <input id="user" name="user" type="checkbox" />
-      User
+      Usuário
     </label>
     <label class="checkbox">
       <input id="userLinks" name="userLinks" type="checkbox" />
-      User links
+      Links do usuário
     </label>
     <label class="checkbox">
       <input id="host" name="host" type="checkbox" />
@@ -18,11 +18,11 @@
     </label>
     <label class="checkbox">
       <input id="domain" name="domain" type="checkbox" />
-      Domain
+      Domínio
     </label>
   </div>
   <div class="buttons">
-    <button type="button" hx-on:click="closeDialog()">Cancel</button>
+    <button type="button" hx-on:click="closeDialog()">Cancelar</button>
     <button 
       type="button"
       class="danger confirm" 
@@ -38,7 +38,7 @@
       <span class="stop">
         {{> icons/stop}}
       </span>
-      Ban
+      Bloquear
     </button>
     {{> icons/spinner}}
   </div>

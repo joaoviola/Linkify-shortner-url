@@ -1,24 +1,24 @@
 <form id="login-signup" hx-post="/api/auth/login" hx-swap="outerHTML">
   {{#unless disallow_login_form}}
     <label class="{{#if errors.email}}error{{/if}}">
-      Email address:
+      E-mail:
       <input
         name="email"
         id="email"
         type="email"
         autofocus="true"
-        placeholder="Email address..."
+        placeholder="E-mail..."
         hx-preserve="true"
       />
       {{#if errors.email}}<p class="error">{{errors.email}}</p>{{/if}}
     </label>
     <label class="{{#if errors.password}}error{{/if}}">
-      Password:
+      Senha:
       <input
         name="password"
         id="password"
         type="password"
-        placeholder="Password..."
+        placeholder="Senha..."
         hx-preserve="true"
       />
       {{#if errors.password}}<p class="error">{{errors.password}}</p>{{/if}}
@@ -30,7 +30,7 @@
       >
         <span>{{> icons/login}}</span>
         <span>{{> icons/spinner}}</span>
-        Log in
+        Entrar
       </button>
       {{#unless disallow_registration}}
         {{#if mail_enabled}}
@@ -48,7 +48,7 @@
           >
               <span>{{> icons/new_user}}</span>
               <span>{{> icons/spinner}}</span>
-              Sign up
+              Criar conta
           </button>
         {{/if}}
       {{/unless}}
@@ -56,7 +56,7 @@
   {{/unless}}
   {{#if oidc_enabled}}
     <div class="buttons-wrapper">
-      <a class="button secondary full" href="/login/oidc" title="Login with OIDC">
+      <a class="button secondary full" href="/login/oidc" title="Entrar com SSO">
         <span>{{> icons/key}}</span>
         {{oidc_button_text}}
       </a>
@@ -64,7 +64,7 @@
   {{/if}}
   {{#unless disallow_login_form}}
     {{#if mail_enabled}}
-      <a class="forgot-password" href="/reset-password" title="Reset password">Forgot your password?</a>
+      <a class="forgot-password" href="/reset-password" title="Redefinir senha">Esqueceu sua senha?</a>
     {{/if}}
   {{/unless}}
   {{#unless errors}}

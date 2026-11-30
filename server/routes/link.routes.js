@@ -7,6 +7,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const locals = require("../handlers/locals.handler");
 const link = require("../handlers/links.handler");
 const auth = require("../handlers/auth.handler");
+const settings = require("../settings");
 const env = require("../env");
 
 const router = Router();
@@ -36,7 +37,8 @@ router.post(
   cors(),
   locals.viewTemplate("partials/shortener"),
   asyncHandler(auth.apikey),
-  asyncHandler(env.DISALLOW_ANONYMOUS_LINKS ? auth.jwt : auth.jwtLoose),
+  // decide na requisição se encurtar exige login, lendo a configuração do painel
+  asyncHandler(auth.anonymousLinks),
   locals.createLink,
   validators.createLink,
   asyncHandler(helpers.verify),
@@ -87,6 +89,22 @@ router.post(
   asyncHandler(link.ban)
 );
 
+// de onde vem os cliques, para a visao geral
+router.get(
+  "/origem",
+  asyncHandler(auth.apikey),
+  asyncHandler(auth.jwt),
+  asyncHandler(link.origem)
+);
+
+// só os cartões de métrica, para o painel atualizar sozinho
+router.get(
+  "/resumo",
+  asyncHandler(auth.apikey),
+  asyncHandler(auth.jwt),
+  asyncHandler(link.resumo)
+);
+
 router.get(
   "/:id/stats",
   locals.viewTemplate("partials/stats"),
@@ -109,7 +127,7 @@ router.post(
 router.post(
   "/report",
   locals.viewTemplate("partials/report/form"),
-  auth.featureAccess([env.MAIL_ENABLED]),
+  auth.featureAccess([() => settings.get("mail_enabled")]),
   validators.reportLink,
   asyncHandler(helpers.verify),
   asyncHandler(link.report)

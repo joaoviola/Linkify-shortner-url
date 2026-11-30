@@ -1,6 +1,86 @@
 {{> header}}
-{{> shortener}}
-{{#if user}}
-  {{> links/table}}
-{{/if}}
+
+<main class="landing">
+  <section class="landing-hero">
+    <h1>{{site_tagline}}</h1>
+    <p class="landing-sub">{{site_description}}</p>
+
+    {{#if show_shortener}}
+      {{!-- encurtar sem conta está liberado: o campo fica aqui mesmo, para o
+            visitante usar o serviço antes de decidir se cria conta --}}
+      {{> shortener hide_heading=true}}
+    {{else}}
+      {{!-- encurtar exige conta: em vez de um campo que recusaria o envio,
+            a página leva direto para o cadastro --}}
+      <div class="landing-cta">
+        {{#unless login_disabled}}
+          {{#unless disallow_registration}}
+            <a class="button primary landing-button" href="/login">Criar conta grátis</a>
+          {{/unless}}
+          <a class="button landing-button" href="/login">Já tenho conta</a>
+        {{/unless}}
+      </div>
+    {{/if}}
+  </section>
+
+  {{#if show_ads}}{{> ads_slot items=ads.pos_encurtador extra="ad-slot-after-shortener"}}{{/if}}
+
+  <section class="landing-features" aria-label="O que o serviço faz">
+    <div class="landing-feature">
+      <span class="landing-feature-icon">{{> icons/chart}}</span>
+      <h2>Estatísticas de cada clique</h2>
+      <p>
+        Veja quantas pessoas abriram seu link, de qual país vieram, em qual
+        navegador e por qual site chegaram.
+      </p>
+    </div>
+    <div class="landing-feature">
+      <span class="landing-feature-icon">{{> icons/pencil}}</span>
+      <h2>Endereço personalizado</h2>
+      <p>
+        Escolha o final do link em vez de aceitar um código aleatório, e use seu
+        próprio domínio se quiser.
+      </p>
+    </div>
+    <div class="landing-feature">
+      <span class="landing-feature-icon">{{> icons/qrcode}}</span>
+      <h2>QR Code na hora</h2>
+      <p>
+        Todo link encurtado vira um QR Code pronto para imprimir ou colocar num
+        material impresso.
+      </p>
+    </div>
+    <div class="landing-feature">
+      <span class="landing-feature-icon">{{> icons/shield}}</span>
+      <h2>Senha e prazo de validade</h2>
+      <p>
+        Proteja o destino com senha e defina quando o link deve parar de
+        funcionar sozinho.
+      </p>
+    </div>
+  </section>
+
+  <section id="faq" class="landing-faq" aria-label="Perguntas frequentes">
+    <h2>Perguntas frequentes</h2>
+    {{#each faq}}
+      <details class="faq-item">
+        <summary>{{q}}</summary>
+        <div class="faq-answer">{{{paragraphs a}}}</div>
+      </details>
+    {{/each}}
+  </section>
+
+  {{#unless user}}
+    {{#unless login_disabled}}
+      {{#unless disallow_registration}}
+        <section class="landing-closing">
+          <h2>Comece agora, de graça</h2>
+          <p>Criar conta leva menos de um minuto e não custa nada.</p>
+          <a class="button primary landing-button" href="/login">Criar minha conta</a>
+        </section>
+      {{/unless}}
+    {{/unless}}
+  {{/unless}}
+</main>
+
 {{> footer}}

@@ -14,3 +14,6 @@ docs/api/static
 **/.DS_Store
 db/*
 !db/.gitkeep
+
+# configuração local do editor/agente, não pertence ao repositório
+.claude/

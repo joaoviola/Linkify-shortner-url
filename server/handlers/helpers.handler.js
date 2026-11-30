@@ -14,7 +14,7 @@ function error(error, req, res, _next) {
     console.error(error.message);
   }
 
-  const message = error instanceof CustomError ? error.message : "An error occurred.";
+  const message = error instanceof CustomError ? error.message : "Ocorreu um erro.";
   const statusCode = error.statusCode ?? 500;
 
   if (req.isHTML && req.viewTemplate) {
@@ -25,7 +25,12 @@ function error(error, req, res, _next) {
 
   if (req.isHTML) {
     res.render("error", {
-      message: "An error occurred. Please try again later."
+      // CustomError é erro previsto, com mensagem escrita para o usuário ler —
+      // mostrar ajuda quem está usando e quem está depurando. Erro inesperado
+      // continua genérico, para não vazar detalhes internos na tela.
+      message: error instanceof CustomError
+        ? error.message
+        : "Ocorreu um erro. Tente novamente mais tarde."
     });
     return;
   }

@@ -1,0 +1,65 @@
+# Servico systemd para VPS - alternativa ao pm2.
+#
+# Instalacao:
+#   sudo cp deploy/linkify.service /etc/systemd/system/linkify.service
+#   sudo nano /etc/systemd/system/linkify.service   # ajuste User e WorkingDirectory
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now linkify
+#
+# Operacao:
+#   sudo systemctl status linkify
+#   sudo systemctl restart linkify
+#   sudo journalctl -u linkify -f        # logs ao vivo
+
+[Unit]
+Description=Linkify URL Shortener
+Documentation=https://github.com/thedevs-network/kutt
+After=network.target
+# descomente a linha do banco que voce usa:
+# After=network.target postgresql.service
+# After=network.target mariadb.service
+
+[Service]
+Type=simple
+
+# AJUSTE: usuario sem privilegios que e dono dos arquivos do app.
+# Crie com: sudo adduser --system --group --home /var/www/linkify linkify
+User=linkify
+Group=linkify
+
+# AJUSTE: caminho onde o projeto foi clonado.
+WorkingDirectory=/var/www/linkify
+
+# AJUSTE: caminho do node (confira com "which node").
+# Com nvm costuma ser /home/USUARIO/.nvm/versions/node/vXX.X.X/bin/node
+ExecStart=/usr/bin/node server/server.js
+
+Environment=NODE_ENV=production
+# as demais variaveis vem do arquivo .env na WorkingDirectory.
+# Se preferir manter os segredos fora do projeto, aponte aqui:
+# EnvironmentFile=/etc/linkify.env
+
+Restart=always
+RestartSec=5
+# nao reinicia em loop infinito se o app quebrar no boot
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=linkify
+
+# --- Endurecimento ---
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# o app precisa escrever no banco SQLite e nos logs:
+ReadWritePaths=/var/www/linkify/db /var/www/linkify/logs
+
+[Install]
+WantedBy=multi-user.target

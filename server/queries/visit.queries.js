@@ -189,7 +189,46 @@ async function find(match, total) {
 };
 
 
+/**
+ * De onde vieram os cliques de TODOS os links de uma conta.
+ *
+ * O relatorio por pais so existia dentro das estatisticas de um link. Para
+ * saber de onde vem o publico era preciso abrir link por link e somar na
+ * cabeca; com varios links isso nao e uma resposta, e uma tarefa.
+ *
+ * A soma e feita aqui e nao no banco porque a contagem por pais fica num
+ * campo JSON (`countries`), e nao em linhas: nao ha como agrupar por pais em
+ * SQL sem funcao de JSON, que muda de nome nos tres bancos suportados
+ * (SQLite, MySQL, Postgres). O volume e pequeno - uma linha por link e por
+ * hora - entao somar em JavaScript sai mais barato que manter tres consultas.
+ */
+async function porPais(user_id, dias) {
+  const desde = new Date();
+  desde.setDate(desde.getDate() - (dias || 30));
+
+  const linhas = await knex("visits")
+    .where("user_id", user_id)
+    .where("created_at", ">=", utils.dateToUTC(desde))
+    .select("countries");
+
+  const soma = Object.create(null);
+
+  for (const linha of linhas) {
+    // Postgres devolve jsonb ja desserializado; SQLite e MySQL devolvem texto
+    const paises = typeof linha.countries === "string"
+      ? JSON.parse(linha.countries || "{}")
+      : (linha.countries || {});
+
+    for (const [codigo, quantas] of Object.entries(paises)) {
+      soma[codigo] = (soma[codigo] || 0) + Number(quantas || 0);
+    }
+  }
+
+  return soma;
+}
+
 module.exports = {
+  porPais,
   add,
   find
 };

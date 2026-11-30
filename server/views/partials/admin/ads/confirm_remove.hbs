@@ -1,0 +1,27 @@
+<div class="content">
+  <div class="icon danger">
+    {{> icons/trash}}
+  </div>
+  <p>
+    Excluir a rede <b>"{{network.name}}"</b>?
+  </p>
+  <p class="settings-help">
+    O código salvo será apagado e não há como recuperar. Se o objetivo é apenas
+    parar de exibir, feche esta janela e use <b>Desativar</b> — assim o código
+    fica guardado.
+  </p>
+  <div class="buttons">
+    <button type="button" hx-on:click="closeDialog()">Cancelar</button>
+    <button
+      type="button"
+      class="danger"
+      hx-delete="/api/admin/anuncios/{{network.id}}"
+      hx-target="#ads-manager"
+      hx-swap="outerHTML"
+      hx-on::after-request="closeDialog()"
+    >
+      <span>{{> icons/spinner}}</span>
+      Excluir mesmo assim
+    </button>
+  </div>
+</div>

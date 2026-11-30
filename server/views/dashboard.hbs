@@ -1,0 +1,38 @@
+{{> header}}
+
+<div class="dash-head">
+  <h1>Meu painel</h1>
+</div>
+
+{{#if show_summary}}
+  {{!-- hx-get a cada 15s: os números acompanham os cliques conforme eles
+        acontecem, em vez de congelarem no valor que havia quando a página
+        abriu. O bloco trocado é o mesmo parcial, então nada muda de aparência. --}}
+  <section
+    class="dash-summary"
+    aria-label="Resumo da conta"
+    hx-get="/api/links/resumo"
+    hx-trigger="every 15s, reloadMainTable from:body"
+    hx-swap="innerHTML"
+  >
+    {{> links/resumo}}
+  </section>
+{{/if}}
+
+{{#if show_summary}}
+  {{!-- De onde vem os cliques, somando todos os links da conta. Recarrega
+        sozinho a cada 15 segundos, junto com os cartoes acima. --}}
+  <section
+    class="dash-origem"
+    aria-label="Origem dos cliques"
+    hx-get="/api/links/origem"
+    hx-trigger="load once, every 15s, reloadMainTable from:body"
+    hx-swap="innerHTML"
+  >
+    <p class="origem-carregando">Carregando a origem dos cliques...</p>
+  </section>
+{{/if}}
+
+{{> shortener hide_heading=true}}
+{{> links/table}}
+{{> footer}}

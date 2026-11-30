@@ -1,28 +1,32 @@
 {
-  "name": "kutt",
+  "name": "linkify",
   "version": "3.2.6",
-  "description": "Modern URL shortener.",
+  "description": "Encurtador de links com painel de configuração, anúncios e estatísticas.",
   "main": "./server/server.js",
   "scripts": {
     "dev": "node --watch-path=./server --watch-path=./custom server/server.js",
     "start": "node server/server.js --production",
     "migrate": "knex migrate:latest",
     "migrate:make": "knex migrate:make",
-    "docs:build": "cd docs/api && node generate && cd ../.."
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/thedevs-network/kutt.git"
+    "docs:build": "cd docs/api && node generate && cd ../..",
+    "test": "node test/worker.test.mjs && node test/seo.test.js && node test/telas.test.js && node test/pixels.test.js && node test/dominio.test.js && node test/email.test.js && node test/relatorio.test.js && node test/admin.test.js && node test/fluxo.test.js && node test/isolamento.test.js",
+    "test:worker": "node test/worker.test.mjs",
+    "test:isolamento": "node test/isolamento.test.js",
+    "test:seo": "node test/seo.test.js",
+    "test:fluxo": "node test/fluxo.test.js",
+    "test:admin": "node test/admin.test.js",
+    "test:dominio": "node test/dominio.test.js",
+    "test:email": "node test/email.test.js",
+    "test:relatorio": "node test/relatorio.test.js",
+    "test:telas": "node test/telas.test.js",
+    "verificar:rastreio": "node scripts/verificar-rastreio.js",
+    "test:pixels": "node test/pixels.test.js"
   },
   "keywords": [
-    "url-shortener"
+    "url-shortener",
+    "encurtador"
   ],
-  "author": "Pouria Ezzati <ezzati.upt@gmail.com>",
   "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/thedevs-network/kutt/issues"
-  },
-  "homepage": "https://github.com/thedevs-network/kutt#readme",
   "dependencies": {
     "bcryptjs": "2.4.3",
     "better-sqlite3": "11.8.1",

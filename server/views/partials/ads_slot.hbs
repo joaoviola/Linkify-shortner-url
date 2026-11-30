@@ -1,0 +1,12 @@
+{{!-- Renderiza os códigos das redes de anúncio de uma posição.
+      Recebe `items` (lista de códigos) e `extra` (classe CSS da posição).
+      Sem item, não emite nada — um slot vazio não deve abrir buraco no layout.
+      O triple-stache é intencional: é HTML de anúncio, cadastrado por um
+      administrador, e precisa sair sem escape para funcionar. --}}
+{{#if items}}
+  <div class="ad-slot {{extra}}">
+    {{#each items}}
+      <div class="ad-unit">{{{this}}}</div>
+    {{/each}}
+  </div>
+{{/if}}

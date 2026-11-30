@@ -1,0 +1,119 @@
+<div id="ads-manager">
+  <div class="ads-header">
+    <div>
+      <h2>
+        <span class="ads-logo" style="background: {{form.provider_cor}}{{#unless form.provider_cor}}{{provider_info.cor}}{{/unless}}" aria-hidden="true">{{#if form.provider_sigla}}{{form.provider_sigla}}{{else}}{{provider_info.sigla}}{{/if}}</span>
+        {{#if is_new}}Adicionar rede de anúncio{{else}}Editar {{form.name}}{{/if}}
+      </h2>
+      <p class="settings-help">{{provider_info.label}}</p>
+    </div>
+    <button
+      type="button"
+      class="button"
+      hx-get="/api/admin/anuncios"
+      hx-target="#ads-manager"
+      hx-swap="outerHTML"
+    >
+      Cancelar
+    </button>
+  </div>
+
+  {{#if provider_info.aviso}}
+    <p class="ads-aviso">
+      <span>{{> icons/shield}}</span>
+      {{provider_info.aviso}}
+    </p>
+  {{/if}}
+
+  <form
+    class="settings-form"
+    hx-post="/api/admin/anuncios{{#unless is_new}}/{{form.id}}{{/unless}}"
+    hx-target="#ads-manager"
+    hx-swap="outerHTML"
+    hx-sync="this:abort"
+  >
+    <div class="settings-field {{#if erros.name}}has-error{{/if}}">
+      <label for="ad-name">Nome desta rede</label>
+      <input type="text" id="ad-name" name="name" value="{{form.name}}" maxlength="80" />
+      <p class="settings-help">Só para você identificar na lista. Ex: "AdSense topo", "Adsterra popunder".</p>
+      {{#if erros.name}}<p class="error">{{erros.name}}</p>{{/if}}
+    </div>
+
+    <div class="settings-field">
+      <label for="ad-provider">Rede</label>
+      <select id="ad-provider" name="provider"
+        hx-get="/api/admin/anuncios/nova"
+        hx-trigger="change"
+        hx-target="#ads-manager"
+        hx-swap="outerHTML"
+        hx-include="this"
+        {{#unless is_new}}hx-disable="true"{{/unless}}
+      >
+        {{#each providers}}
+          <option value="{{id}}" {{#ifEquals ../form.provider id}}selected{{/ifEquals}}>{{label}}</option>
+        {{/each}}
+      </select>
+      <p class="settings-help">
+        {{#if is_new}}Trocar a rede atualiza as dicas dos campos abaixo.{{else}}A rede não muda depois de criada — crie outra entrada se precisar.{{/if}}
+      </p>
+    </div>
+
+    <div class="settings-field {{#if erros.position}}has-error{{/if}}">
+      <label>Onde exibir</label>
+      <p class="settings-help">
+        Pode marcar mais de uma. A <b>página de espera</b> é onde o visitante
+        fica parado alguns segundos antes de seguir para o destino — é a posição
+        de maior tempo de exibição e, por isso, de maior receita.
+      </p>
+      <div class="ads-positions">
+        {{#each positions}}
+          <label class="ads-position {{#if is_espera}}is-espera{{/if}}">
+            <input
+              type="checkbox"
+              name="position"
+              value="{{id}}"
+              {{#if (includes ../form.positions id)}}checked{{/if}}
+            />
+            <span>{{label}}</span>
+          </label>
+        {{/each}}
+      </div>
+      {{#if erros.position}}<p class="error">{{erros.position}}</p>{{/if}}
+    </div>
+
+    <div class="settings-field">
+      <label for="ad-head">Script de inicialização (vai no &lt;head&gt;)</label>
+      <textarea id="ad-head" name="script_head" rows="4" spellcheck="false">{{form.script_head}}</textarea>
+      <p class="settings-help">{{provider_info.head_hint}}</p>
+    </div>
+
+    <div class="settings-field {{#if erros.script_body}}has-error{{/if}}">
+      <label for="ad-body">Código da unidade de anúncio</label>
+      <textarea id="ad-body" name="script_body" rows="7" spellcheck="false">{{form.script_body}}</textarea>
+      <p class="settings-help">{{provider_info.body_hint}} Cole a tag completa, com &lt;script&gt;.</p>
+      {{#if erros.script_body}}<p class="error">{{erros.script_body}}</p>{{/if}}
+    </div>
+
+    <div class="settings-field">
+      <label for="ad-order">Ordem</label>
+      <input type="text" id="ad-order" name="sort_order" value="{{form.sort_order}}" />
+      <p class="settings-help">Quando há mais de uma rede na mesma posição, a de número menor aparece primeiro.</p>
+    </div>
+
+    <div class="settings-field">
+      <label class="checkbox">
+        <input type="checkbox" name="enabled" {{#if form.enabled}}checked{{/if}} />
+        <span>Exibir esta rede agora</span>
+      </label>
+      <p class="settings-help">Desmarcado, o código fica salvo mas não é renderizado.</p>
+    </div>
+
+    <div class="settings-actions">
+      <button type="submit" class="primary">
+        <span>{{> icons/check}}</span>
+        <span>{{> icons/spinner}}</span>
+        {{#if is_new}}Adicionar rede{{else}}Salvar alterações{{/if}}
+      </button>
+    </div>
+  </form>
+</div>

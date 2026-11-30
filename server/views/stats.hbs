@@ -4,9 +4,21 @@
   class="section-container"
   hx-get="/api/links/{id}/stats"
   hx-swap="innerHTML"
-  hx-trigger="load once"
-  hx-vals='js:{ id: getQueryParams().id || "" }' 
+  hx-vals='js:{ id: getQueryParams().id || "" }'
   hx-ext="path-params"
+  {{!--
+    "every 15s" é o rastreio ao vivo desta tela.
+
+    Antes era só "load once": a página montava os gráficos uma vez e ficava
+    parada. Quem abria as estatísticas, clicava no próprio link noutra aba e
+    voltava, via exatamente os mesmos números — e concluía, com razão, que o
+    rastreamento não funcionava. Os dados estavam sendo gravados; a tela é que
+    nunca ia buscá-los de novo.
+
+    O htmx suspende o intervalo enquanto a aba está em segundo plano, então
+    uma tela esquecida aberta não fica consultando o servidor à toa.
+  --}}
+  hx-trigger="load once, every 15s"
   hx-on::after-swap="
     trimText('.stats-info p', 80);
     formatDateHour('#stats .last-update-value');
@@ -15,7 +27,7 @@
 >
   <div class="loading-stats">
     {{> icons/spinner}}
-    Loading stats...
+    Carregando estatísticas...
   </div>
 </section>
 {{> footer}}

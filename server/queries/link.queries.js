@@ -1,3 +1,4 @@
+const { subDays } = require("date-fns");
 const bcrypt = require("bcryptjs");
 
 const utils = require("../utils");
@@ -233,7 +234,7 @@ async function remove(match) {
   const link = await knex("links").where(match).first();
   
   if (!link) {
-    return { isRemoved: false, error: "Could not find the link.", link: null }
+    return { isRemoved: false, error: "Link não encontrado.", link: null }
   }
 
   const deletedLink = await knex("links").where("id", link.id).delete();
@@ -295,7 +296,79 @@ function incrementVisit(match) {
   return knex("links").where(match).increment("visit_count", 1);
 }
 
+/**
+ * Números do painel inicial da conta.
+ *
+ * Quatro consultas em paralelo em vez de uma com subselects: cada uma usa um
+ * índice direto (links.user_id, visits.user_id) e o custo total fica menor do
+ * que o de um JOIN agregado — e o SQL fica igual nos três bancos suportados,
+ * sem depender de sintaxe de janela.
+ *
+ * Os cliques dos últimos 7 dias vêm da tabela visits, que o app agrega por hora;
+ * o total geral vem de links.visit_count, que é o contador incrementado no
+ * próprio redirecionamento e por isso nunca fica atrás.
+ */
+async function summary(user_id) {
+  const seteDiasAtras = utils.dateToUTC(subDays(new Date(), 7));
+
+  const [linksRow, clicksRow, weekRow, topLink] = await Promise.all([
+    knex("links").where({ user_id }).count({ total: "*" }).first(),
+
+    knex("links").where({ user_id }).sum({ total: "visit_count" }).first(),
+
+    knex("visits")
+      .where({ user_id })
+      .andWhere("created_at", ">=", seteDiasAtras)
+      .sum({ total: "total" })
+      .first(),
+
+    // colunas qualificadas: domains também tem user_id, e sem o prefixo o
+    // SQLite recusa a consulta por ambiguidade
+    knex("links")
+      .where("links.user_id", user_id)
+      .andWhere("links.visit_count", ">", 0)
+      .leftJoin("domains", "links.domain_id", "domains.id")
+      .select("links.address", "links.visit_count", "domains.address as domain")
+      .orderBy("links.visit_count", "desc")
+      .first(),
+  ]);
+
+  // count/sum devolvem string em alguns drivers (pg) e null quando não há linha
+  const n = value => Number(value || 0);
+
+  return {
+    total_links: n(linksRow?.total),
+    total_clicks: n(clicksRow?.total),
+    clicks_last_week: n(weekRow?.total),
+    top_link: topLink
+      ? {
+          ...utils.getShortURL(topLink.address, topLink.domain),
+          visit_count: n(topLink.visit_count),
+        }
+      : null,
+  };
+}
+
+/**
+ * Um link para o cartão de prévia da tela de entrar.
+ *
+ * O mais clicado da instalação, sem senha e sem banimento. Não expõe dado de
+ * ninguém além do que já é público: o endereço curto é, por definição, um
+ * endereço que qualquer pessoa pode abrir.
+ */
+async function getDestaquePublico() {
+  return knex("links")
+    .select("links.address", "links.description", "links.visit_count", "domains.address as domain")
+    .leftJoin("domains", "links.domain_id", "domains.id")
+    .where("links.banned", false)
+    .whereNull("links.password")
+    .where("links.visit_count", ">", 0)
+    .orderBy("links.visit_count", "desc")
+    .first();
+}
+
 module.exports = {
+  getDestaquePublico,
   normalizeMatch,
   batchRemove,
   create,
@@ -304,6 +377,7 @@ module.exports = {
   getAdmin,
   incrementVisit,
   remove,
+  summary,
   total,
   totalAdmin,
   update,

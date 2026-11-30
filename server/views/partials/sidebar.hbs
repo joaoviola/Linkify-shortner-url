@@ -1,0 +1,130 @@
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <a href="/" title="Página inicial">
+      {{!-- alt vazio de propósito: o nome do site vem no span ao lado, e um alt
+            repetido faria o leitor de tela anunciar o nome duas vezes --}}
+      {{> logo tamanho="24"}}
+      <span>{{site_name}}</span>
+    </a>
+    <button type="button" class="sidebar-close" title="Fechar menu" aria-label="Fechar menu" onclick="toggleSidebar(false)">
+      {{> icons/x}}
+    </button>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Menu principal">
+    <p class="sidebar-section">Links</p>
+    <ul>
+      <li>
+        <a href="/" class="sidebar-link {{#ifEquals current_path "/"}}is-active{{/ifEquals}}">
+          <span class="sidebar-icon">{{> icons/zap}}</span>
+          Encurtar link
+        </a>
+      </li>
+      {{#if user}}
+        <li>
+          <a href="/links" class="sidebar-link {{#ifEquals current_path "/links"}}is-active{{/ifEquals}}">
+            <span class="sidebar-icon">{{> icons/shuffle}}</span>
+            Meus links
+          </a>
+        </li>
+        <li>
+          <a href="/settings#dominios" class="sidebar-link">
+            <span class="sidebar-icon">{{> icons/heart}}</span>
+            Meus domínios
+          </a>
+        </li>
+      {{/if}}
+    </ul>
+
+    {{#if user}}
+      <p class="sidebar-section">Conta</p>
+      <ul>
+        <li>
+          <a href="/settings" class="sidebar-link {{#ifEquals current_path "/settings"}}is-active{{/ifEquals}}">
+            <span class="sidebar-icon">{{> icons/cog}}</span>
+            Configurações
+          </a>
+        </li>
+        <li>
+          <a href="/settings#api" class="sidebar-link">
+            <span class="sidebar-icon">{{> icons/key}}</span>
+            Chave de API
+          </a>
+        </li>
+      </ul>
+    {{/if}}
+
+    {{#if isAdmin}}
+      <p class="sidebar-section">Administração</p>
+      <ul>
+        <li>
+          <a href="/admin?aba=links" class="sidebar-link {{#if tab_links}}is-active{{/if}}">
+            <span class="sidebar-icon">{{> icons/shuffle}}</span>
+            Todos os links
+          </a>
+        </li>
+        <li>
+          <a href="/admin?aba=usuarios" class="sidebar-link {{#if tab_usuarios}}is-active{{/if}}">
+            <span class="sidebar-icon">{{> icons/new_user}}</span>
+            Usuários
+          </a>
+        </li>
+        <li>
+          <a href="/admin?aba=dominios" class="sidebar-link {{#if tab_dominios}}is-active{{/if}}">
+            <span class="sidebar-icon">{{> icons/heart}}</span>
+            Domínios
+          </a>
+        </li>
+        <li>
+          <a href="/admin/settings" class="sidebar-link {{#ifEquals current_path "/admin/settings"}}is-active{{/ifEquals}}">
+            <span class="sidebar-icon">{{> icons/write}}</span>
+            Configurações do site
+          </a>
+        </li>
+      </ul>
+    {{/if}}
+
+    {{!-- a seção só existe se tiver item dentro: sem e-mail de denúncias e com
+          o usuário logado ela ficaria sendo só um título solto --}}
+    {{#if (or report_email (and (not user) (not login_disabled)))}}
+    <p class="sidebar-section">Mais</p>
+    <ul>
+      {{#if report_email}}
+        <li>
+          <a href="/report" class="sidebar-link {{#ifEquals current_path "/report"}}is-active{{/ifEquals}}">
+            <span class="sidebar-icon">{{> icons/stop}}</span>
+            Denunciar abuso
+          </a>
+        </li>
+      {{/if}}
+      {{#unless user}}
+        {{#unless login_disabled}}
+          <li>
+            <a href="/login" class="sidebar-link {{#ifEquals current_path "/login"}}is-active{{/ifEquals}}">
+              <span class="sidebar-icon">{{> icons/login}}</span>
+              Entrar
+            </a>
+          </li>
+          {{#unless disallow_registration}}
+            <li>
+              <a href="/login" class="sidebar-link">
+                <span class="sidebar-icon">{{> icons/new_user}}</span>
+                Criar conta
+              </a>
+            </li>
+          {{/unless}}
+        {{/unless}}
+      {{/unless}}
+    </ul>
+    {{/if}}
+  </nav>
+
+  {{#if show_ads}}{{> ads_slot items=ads.lateral extra="ad-slot-sidebar"}}{{/if}}
+
+  {{#if user}}
+    <div class="sidebar-user">
+      <p class="sidebar-user-email" title="{{user.email}}">{{user.email}}</p>
+      <a href="/logout" class="sidebar-logout">Sair</a>
+    </div>
+  {{/if}}
+</aside>

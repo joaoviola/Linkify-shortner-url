@@ -8,6 +8,8 @@ const hbs = require("hbs");
 const ms = require("ms");
 
 const { ROLES } = require("../consts");
+const settings = require("../settings");
+const dominio = require("../dominio");
 const knexUtils = require("./knex");
 const knex = require("../knex");
 const env = require("../env");
@@ -48,10 +50,25 @@ function signToken(user) {
 }
 
 function setToken(res, token) {
+  /**
+   * `secure` marca o cookie como "só por https". O navegador então DESCARTA o
+   * cookie numa conexão http — e sem cookie de sessão não há como ficar
+   * logado: entrar parece funcionar e a pessoa volta deslogada, sem erro.
+   *
+   * Era o que acontecia em qualquer instalação em produção servida por http:
+   * ambiente de teste, VPS antes de emitir o certificado, ou acesso por IP.
+   * Agora a trava acompanha a conexão real, não só o NODE_ENV.
+   */
+  const host = res.req && (res.req.headers["x-forwarded-host"] || res.req.headers.host);
+  const porHttps =
+    (res.req && res.req.secure) ||
+    (res.req && res.req.headers["x-forwarded-proto"] === "https") ||
+    (env.isProd && !semTLS(host));
+
   res.cookie("token", token, {
     maxAge: 1000 * 60 * 60 * 24 * 7, // expire after seven days
     httpOnly: true,
-    secure: env.isProd,
+    secure: !!porHttps,
     sameSite: "Lax"
   });
 }
@@ -66,13 +83,39 @@ function generateRandomPassword() {
   return [...crypto.randomBytes(length)].map(byte => String.fromCharCode((byte % 93) + 33)).join("");
 }
 
+/**
+ * Gera um endereço curto livre.
+ *
+ * Três mudanças em relação à versão original, que fazia uma recursão sem limite:
+ *
+ * 1. Número máximo de tentativas. A recursão infinita travava o processo quando
+ *    o alfabeto saturava — improvável, mas o custo de errar é o app inteiro.
+ * 2. O endereço cresce um caractere a cada bloco de tentativas falhas. Com o
+ *    espaço quase cheio, insistir no mesmo tamanho não resolveria nunca.
+ * 3. Checar-e-inserir continua sendo uma corrida: duas requisições simultâneas
+ *    podem achar o mesmo endereço livre. O que fecha essa janela é o índice
+ *    único no banco (migração 20261127093000) e o tratamento de conflito em
+ *    query.link.create, não esta função.
+ */
 async function generateId(query, domain_id) {
-  const address = nanoid();
-  const link = await query.link.find({ address, domain_id });
-  if (link) {
-    return generateId(query, domain_id)
-  };
-  return address;
+  const MAX_TENTATIVAS = 15;
+  const TENTATIVAS_POR_TAMANHO = 5;
+
+  for (let tentativa = 0; tentativa < MAX_TENTATIVAS; tentativa++) {
+    // a cada 5 falhas, aumenta um caractere
+    const extra = Math.floor(tentativa / TENTATIVAS_POR_TAMANHO);
+    const address = extra > 0
+      ? customAlphabet(env.LINK_CUSTOM_ALPHABET, env.LINK_LENGTH + extra)()
+      : nanoid();
+
+    const link = await query.link.find({ address, domain_id });
+    if (!link) return address;
+  }
+
+  throw new CustomError(
+    "Não foi possível gerar um endereço livre. Tente novamente.",
+    503
+  );
 }
 
 function addProtocol(url) {
@@ -85,11 +128,157 @@ function getSiteURL() {
   return `${protocol}${env.DEFAULT_DOMAIN}`;
 }
 
+/**
+ * Domínio que o visitante digitou, já sem "www.".
+ *
+ * Não serve ler req.headers.host direto: atrás de um proxy esse cabeçalho é o
+ * host da conexão com o proxy, não o do visitante. Com o Cloudflare Worker na
+ * frente isso é inevitável — o runtime dos Workers proíbe reescrever Host numa
+ * chamada de saída, então o host público chega em X-Forwarded-Host.
+ *
+ * Só confia no cabeçalho quando TRUST_PROXY está ligado; sem proxy, qualquer
+ * visitante poderia forjá-lo e se passar por um domínio personalizado de outro.
+ */
+function getRequestHost(req) {
+  const forwarded = env.TRUST_PROXY && req.headers["x-forwarded-host"];
+  // um proxy encadeado pode enviar uma lista; o primeiro é o host original
+  const host = forwarded ? String(forwarded).split(",")[0].trim() : req.headers.host;
+  return removeWww(host);
+}
+
+/**
+ * País do visitante, quando a plataforma na frente já resolveu.
+ *
+ * Cada provedor usa um nome de cabeçalho diferente. Tendo um deles, a consulta
+ * ao geoip-lite é dispensada — o que importa em serverless, onde os 108 MB de
+ * base do geoip não cabem no bundle.
+ */
+function getRequestCountry(req) {
+  const country =
+    req.get("cf-ipcountry") ||        // Cloudflare
+    req.get("x-vercel-ip-country") || // Vercel
+    req.get("fly-client-ip-country") || // Fly.io
+    req.get("x-country-code");        // alguns balanceadores
+
+  // a Cloudflare usa "XX" para país desconhecido e "T1" para rede Tor
+  if (!country || country === "XX" || country === "T1") return undefined;
+
+  return country;
+}
+
+/**
+ * Endereços sem TLS possível: localhost, loopback e IP cru.
+ *
+ * Nenhum deles tem certificado, então um link https nesses casos não abre no
+ * navegador — dá erro de conexão, que a pessoa lê como "o link não funciona".
+ */
+function semTLS(host) {
+  const semPorta = String(host || "").split(":")[0];
+  return (
+    semPorta === "localhost" ||
+    semPorta === "127.0.0.1" ||
+    semPorta === "0.0.0.0" ||
+    semPorta === "[::1]" ||
+    semPorta.endsWith(".local") ||
+    semPorta.endsWith(".localhost") ||
+    // IPv4 puro
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(semPorta)
+  );
+}
+
 function getShortURL(address, domain) {
-  const protocol = (env.CUSTOM_DOMAIN_USE_HTTPS || !domain) && !env.isDev ? "https://" : "http://";
-  const link = `${domain || env.DEFAULT_DOMAIN}/${address}`;
+  // leitura síncrona do cache de configurações: esta função roda em todo
+  // redirecionamento, não dá para consultar o banco aqui
+  const forceHttps = settings.get("force_https");
+
+  /**
+   * O domínio padrão não vem direto da configuração: vem de server/dominio.js,
+   * que só libera o domínio configurado depois de confirmar que ele chega a
+   * esta instalação. Um domínio digitado por engano, ou com DNS ainda não
+   * propagado, é descartado em silêncio e o link sai pelo domínio da
+   * plataforma — que é onde o servidor está respondendo, logo sempre abre.
+   *
+   * Sem isso, configurar o domínio errado transformava todo link curto do site
+   * numa página inexistente, sem aviso nenhum.
+   */
+  const fallbackDomain = dominio.dominioParaLinks() || env.DEFAULT_DOMAIN;
+
+  const host = domain || fallbackDomain;
+
+  /**
+   * Antes a condição era `(forceHttps || !domain) && !env.isDev`. O `!domain`
+   * forçava https em todo link do domínio padrão, ignorando a configuração — e
+   * em localhost isso produzia "https://localhost:3000/abc", que o navegador
+   * não consegue abrir, porque não há TLS na porta.
+   *
+   * Agora quem decide é a configuração, com uma exceção automática: endereço
+   * sem TLS possível (localhost, IP) sempre sai http, independente do que
+   * estiver marcado. Assim um ambiente de teste nunca gera link morto.
+   */
+  const protocol = forceHttps && !semTLS(host) ? "https://" : "http://";
+
+  const link = `${host}/${address}`;
   const url = `${protocol}${link}`;
   return { address, link, url };
+}
+
+/**
+ * Dados estruturados (JSON-LD) da página inicial.
+ *
+ * Três esquemas, cada um com um ganho concreto na busca:
+ *   WebSite + SearchAction -> habilita a caixa de busca do site no Google
+ *   WebApplication         -> informa categoria e que é gratuito
+ *   FAQPage                -> habilita o bloco de perguntas no resultado
+ *
+ * JSON.stringify já escapa o conteúdo, mas "</" dentro de uma string encerraria
+ * o <script> no parser do navegador — por isso a substituição no fim.
+ */
+function structuredData({ site_name, base, faq }) {
+  const blocos = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: site_name,
+      url: base,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: base + "/?target={search_term_string}",
+        },
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: site_name,
+      url: base,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "BRL" },
+    },
+  ];
+
+  if (faq && faq.length) {
+    blocos.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map(item => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      })),
+    });
+  }
+
+  const html = blocos
+    .map(b => '<script type="application/ld+json">' +
+      JSON.stringify(b).replace(/<\//g, "<\\/") +
+      "</script>")
+    .join("\n  ");
+
+  return new hbs.handlebars.SafeString(html);
 }
 
 function statsObjectToArray(obj) {
@@ -184,6 +373,9 @@ const preservedURLs = [
   "get-report-email",
   "get-support-email",
   "link",
+  "links",
+  "privacy",
+  "cookies",
   "admin",
   "url-password",
   "url-info",
@@ -235,33 +427,72 @@ const MINUTE = 60,
       WEEK = DAY * 7,
       MONTH = DAY * 30,
       YEAR = DAY * 365;
+// singular e plural de cada unidade, em português
+const UNIDADES = {
+  segundo: ["segundo", "segundos"],
+  minuto: ["minuto", "minutos"],
+  hora: ["hora", "horas"],
+  dia: ["dia", "dias"],
+  semana: ["semana", "semanas"],
+  mes: ["mês", "meses"],
+  ano: ["ano", "anos"],
+};
+
+function plural(unidade, quantidade) {
+  const [um, varios] = UNIDADES[unidade];
+  return quantidade === 1 ? um : varios;
+}
+
 function getTimeAgo(dateString) {
   const date = new Date(dateString);
   const secondsAgo = Math.round((Date.now() - Number(date)) / 1000);
 
   if (secondsAgo < MINUTE) {
-    return `${secondsAgo} second${secondsAgo !== 1 ? "s" : ""} ago`;
+    return `há ${secondsAgo} ${plural("segundo", secondsAgo)}`;
   }
 
   let divisor;
   let unit = "";
 
   if (secondsAgo < HOUR) {
-    [divisor, unit] = [MINUTE, "minute"];
+    [divisor, unit] = [MINUTE, "minuto"];
   } else if (secondsAgo < DAY) {
-    [divisor, unit] = [HOUR, "hour"];
+    [divisor, unit] = [HOUR, "hora"];
   } else if (secondsAgo < WEEK) {
-    [divisor, unit] = [DAY, "day"];
+    [divisor, unit] = [DAY, "dia"];
   } else if (secondsAgo < MONTH) {
-    [divisor, unit] = [WEEK, "week"];
+    [divisor, unit] = [WEEK, "semana"];
   } else if (secondsAgo < YEAR) {
-    [divisor, unit] = [MONTH, "month"];
+    [divisor, unit] = [MONTH, "mes"];
   } else {
-    [divisor, unit] = [YEAR, "year"];
+    [divisor, unit] = [YEAR, "ano"];
   }
 
   const count = Math.floor(secondsAgo / divisor);
-  return `${count} ${unit}${count > 1 ? "s" : ""} ago`;
+  return `há ${count} ${plural(unit, count)}`;
+}
+
+/**
+ * Traduz a saída do pacote "ms" ("2 days", "5 hours"), usada no prazo de
+ * expiração dos links. O ms não tem suporte a idioma, então a troca é feita
+ * depois, nas unidades que ele emite.
+ */
+function traduzirDuracao(texto) {
+  if (!texto) return texto;
+  const de_para = {
+    milliseconds: "milissegundos", millisecond: "milissegundo",
+    seconds: "segundos", second: "segundo",
+    minutes: "minutos", minute: "minuto",
+    hours: "horas", hour: "hora",
+    days: "dias", day: "dia",
+    weeks: "semanas", week: "semana",
+    months: "meses", month: "mês",
+    years: "anos", year: "ano",
+  };
+  return String(texto).replace(
+    /\b(milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b/g,
+    m => de_para[m] || m
+  );
 }
 
 
@@ -303,9 +534,9 @@ const sanitize = {
       banned: !!link.banned,
       id: link.uuid,
       relative_created_at: getTimeAgo(timestamps.created_at),
-      relative_expire_in: link.expire_in && ms(differenceInMilliseconds(parseDatetime(link.expire_in), new Date()), { long: true }),
+      relative_expire_in: link.expire_in && traduzirDuracao(ms(differenceInMilliseconds(parseDatetime(link.expire_in), new Date()), { long: true })),
       password: !!link.password,
-      visit_count: link.visit_count.toLocaleString("en-US"),
+      visit_count: link.visit_count.toLocaleString("pt-BR"),
       link: getShortURL(link.address, link.domain),
     }
   },
@@ -317,9 +548,9 @@ const sanitize = {
       domain: link.domain || env.DEFAULT_DOMAIN,
       id: link.uuid,
       relative_created_at: getTimeAgo(timestamps.created_at),
-      relative_expire_in: link.expire_in && ms(differenceInMilliseconds(parseDatetime(link.expire_in), new Date()), { long: true }),
+      relative_expire_in: link.expire_in && traduzirDuracao(ms(differenceInMilliseconds(parseDatetime(link.expire_in), new Date()), { long: true })),
       password: !!link.password,
-      visit_count: link.visit_count.toLocaleString("en-US"),
+      visit_count: link.visit_count.toLocaleString("pt-BR"),
       link: getShortURL(link.address, link.domain)
     }
   },
@@ -328,7 +559,7 @@ const sanitize = {
     return {
       ...user,
       ...timestamps,
-      links_count: (user.links_count ?? 0).toLocaleString("en-US"),
+      links_count: (user.links_count ?? 0).toLocaleString("pt-BR"),
       relative_created_at: getTimeAgo(timestamps.created_at),
       relative_updated_at: getTimeAgo(timestamps.updated_at),
     }
@@ -338,7 +569,7 @@ const sanitize = {
     return {
       ...domain,
       ...timestamps,
-      links_count: (domain.links_count ?? 0).toLocaleString("en-US"),
+      links_count: (domain.links_count ?? 0).toLocaleString("pt-BR"),
       relative_created_at: getTimeAgo(timestamps.created_at),
       relative_updated_at: getTimeAgo(timestamps.updated_at),
     }
@@ -394,12 +625,66 @@ function getUseragentOS(agent) {
 }
 
 function registerHandlebarsHelpers() {
+  /**
+   * Tradução dentro dos templates: {{t "home.titulo"}}
+   *
+   * O idioma não é passado em cada chamada — vem de res.locals.idioma, que o
+   * Handlebars entrega em options.data.root. Assim um template não precisa
+   * repetir o idioma em dezenas de lugares e não há como esquecer de um.
+   */
+  hbs.registerHelper("t", function(chave, options) {
+    const raiz = (options && options.data && options.data.root) || {};
+    return require("../i18n").t(chave, raiz.idioma);
+  });
+
   hbs.registerHelper("ifEquals", function(arg1, arg2, options) {
     return (arg1 === arg2) ? options.fn(this) : options.inverse(this);
   });
 
   hbs.registerHelper("json", function(context) {
     return JSON.stringify(context);
+  });
+
+  // Operadores lógicos para as views. O Handlebars não tem nenhum, e sem eles
+  // a única saída é aninhar #if/#unless ou duplicar bloco — o que já aconteceu
+  // no menu lateral, onde uma seção precisa saber se vai ter algum item dentro.
+  // Os argumentos finais do Handlebars (o objeto de options) são descartados.
+  hbs.registerHelper("or", function() {
+    const args = Array.prototype.slice.call(arguments, 0, -1);
+    return args.some(Boolean);
+  });
+
+  hbs.registerHelper("and", function() {
+    const args = Array.prototype.slice.call(arguments, 0, -1);
+    return args.every(Boolean);
+  });
+
+  hbs.registerHelper("not", function(value) {
+    return !value;
+  });
+
+  // "a lista contém este valor?" — usado para marcar as caixas de posição de
+  // uma rede de anúncio, que agora pode ocupar várias posições ao mesmo tempo
+  hbs.registerHelper("includes", function(list, value) {
+    if (!list) return false;
+    if (Array.isArray(list)) return list.includes(value);
+    return String(list).split(",").map(s => s.trim()).includes(value);
+  });
+
+  // Converte um texto puro em parágrafos HTML, separando nas linhas em branco.
+  // Usado nos termos de uso, que o admin escreve como texto corrido no painel.
+  // O conteúdo é escapado antes de virar HTML: o campo é só do admin, mas não há
+  // motivo para aceitar marcação ali, e escapar evita que um "<" quebre a página.
+  hbs.registerHelper("paragraphs", function(text) {
+    if (!text) return "";
+    const escaped = hbs.handlebars.Utils.escapeExpression(String(text));
+    const html = escaped
+      .split(/(?:\r?\n){2,}/)
+      .map(block => block.trim())
+      .filter(Boolean)
+      .map(block => "<p>" + block.replace(/\r?\n/g, "<br />") + "</p>")
+      .join("\n");
+    return new hbs.handlebars.SafeString(html);
   });
   
   const blocks = {};
@@ -457,7 +742,10 @@ module.exports = {
   getCustomCSSFileNames,
   getDifferenceFunction,
   getInitStats,
+  getRequestCountry,
+  getRequestHost,
   getShortURL,
+  semTLS,
   getSiteURL,
   getStatsPeriods,
   getUseragentBrowser,
@@ -474,6 +762,7 @@ module.exports = {
   signToken,
   sleep,
   statsObjectToArray,
+  structuredData,
   urlRegex,
   ...knexUtils,
 }

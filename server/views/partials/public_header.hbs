@@ -1,0 +1,29 @@
+<header class="site-header">
+  <a class="site-brand" href="/" title="Página inicial">
+    {{> logo tamanho="26"}}
+    <span>{{site_name}}</span>
+  </a>
+
+  <nav class="site-nav">
+    {{#if report_email}}
+      <a class="site-nav-link" href="/report" title="Denunciar abuso">Denunciar</a>
+    {{/if}}
+    {{#if footer_show_terms}}
+      <a class="site-nav-link" href="/terms" title="Termos de uso">Termos</a>
+    {{/if}}
+
+    {{#if user}}
+      {{!-- já logado numa página pública: atalho de volta para a conta --}}
+      <a class="button primary" href="/" title="Ir para minha conta">Minha conta</a>
+    {{else}}
+      {{#unless login_disabled}}
+        <a class="site-nav-link" href="/login" title="Entrar">Entrar</a>
+        {{#unless disallow_registration}}
+          <a class="button primary" href="/login" title="Criar conta">Criar conta</a>
+        {{/unless}}
+      {{/unless}}
+    {{/if}}
+  </nav>
+</header>
+
+{{#if show_ads}}{{> ads_slot items=ads.topo extra="ad-slot-top"}}{{/if}}

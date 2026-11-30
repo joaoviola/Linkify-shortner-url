@@ -6,6 +6,9 @@ const URL = require("node:url");
 const dns = require("node:dns");
 
 const validators = require("./validators.handler");
+const siteSettings = require("../settings");
+const { listar: listarPaises } = require("../utils/paises");
+const pixels = require("../pixels");
 const map = require("../utils/map.json");
 const transporter = require("../mail");
 const query = require("../queries");
@@ -15,6 +18,25 @@ const env = require("../env");
 
 const CustomError = utils.CustomError;
 const dnsLookup = promisify(dns.lookup);
+
+/**
+ * Violação de índice único, em qualquer um dos três bancos suportados.
+ * Cada driver informa de um jeito diferente, e não há código padrão.
+ */
+function isUniqueViolation(error) {
+  if (!error) return false;
+
+  const code = error.code || "";
+  const message = error.message || "";
+
+  return (
+    code === "SQLITE_CONSTRAINT_UNIQUE" ||  // better-sqlite3
+    code === "SQLITE_CONSTRAINT" ||         // sqlite3
+    code === "23505" ||                      // postgres
+    code === "ER_DUP_ENTRY" ||               // mysql
+    /unique constraint|duplicate entry|unique failed/i.test(message)
+  );
+}
 
 async function get(req, res) {
   const { limit, skip } = req.context;
@@ -31,11 +53,23 @@ async function get(req, res) {
   ]);
 
   if (req.isHTML) {
+    // Barra proporcional ao link mais acessado da página, para dar a leitura
+    // visual de quais links performam melhor sem precisar abrir as
+    // estatísticas de cada um. A escala é só da página atual — um gráfico real
+    // por linha exigiria uma consulta de visitas por link, ou seja, uma
+    // consulta por linha da tabela.
+    const maior = data.reduce((max, link) => Math.max(max, link.visit_count || 0), 0);
+
     res.render("partials/links/table", {
       total,
       limit,
       skip,
-      links: data.map(utils.sanitize.link_html),
+      links: data.map(function (link) {
+        return {
+          ...utils.sanitize.link_html(link),
+          visit_bar: maior > 0 ? Math.round((link.visit_count / maior) * 100) : 0,
+        };
+      }),
     })
     return;
   }
@@ -80,7 +114,7 @@ async function getAdmin(req, res) {
   if (req.isHTML) {
     res.render("partials/admin/links/table", {
       total,
-      total_formatted: total.toLocaleString("en-US"),
+      total_formatted: total.toLocaleString("pt-BR"),
       limit,
       skip,
       links,
@@ -124,25 +158,62 @@ async function create(req, res) {
   if (tasks[0]) {
     return res.json(utils.sanitize.link(tasks[0]));
   }
+
+  // Sem "reuse", o link novo é criado de qualquer forma — dois links para o
+  // mesmo destino são legítimos (campanhas diferentes, estatísticas separadas).
+  // Mas vale avisar que já existe outro, para a pessoa não achar que perdeu o
+  // anterior nem duplicar sem querer.
+  const anterior = req.user
+    ? await query.link.find({ target, user_id: req.user.id, domain_id })
+    : null;
   
   // Check if custom link already exists
   if (tasks[1]) {
-    const error = "Custom URL is already in use.";
+    const error = "Este endereço personalizado já está em uso.";
     res.locals.errors = { customurl: error };
     throw new CustomError(error);
   }
 
   // Create new link
+  //
+  // O índice único no banco (migração 20261127093000) é o que realmente
+  // garante endereços distintos. Duas requisições simultâneas podem passar pela
+  // verificação acima e só uma sobrevive ao insert; aqui a perdedora recebe um
+  // endereço novo em vez de um erro de banco na cara do usuário.
   const address = customurl || tasks[2];
-  const link = await query.link.create({
-    password,
-    address,
-    domain_id,
-    description,
-    target,
-    expire_in,
-    user_id: req.user && req.user.id
-  });
+  let link;
+
+  try {
+    link = await query.link.create({
+      password,
+      address,
+      domain_id,
+      description,
+      target,
+      expire_in,
+      user_id: req.user && req.user.id
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+
+    // endereço escolhido pelo usuário: o conflito é informação para ele
+    if (customurl) {
+      const message = "Este endereço personalizado já está em uso.";
+      res.locals.errors = { customurl: message };
+      throw new CustomError(message);
+    }
+
+    // endereço gerado: tenta outro, uma vez
+    link = await query.link.create({
+      password,
+      address: await utils.generateId(query, domain_id),
+      domain_id,
+      description,
+      target,
+      expire_in,
+      user_id: req.user && req.user.id
+    });
+  }
 
   link.domain = fetched_domain?.address;
   
@@ -150,8 +221,11 @@ async function create(req, res) {
     res.setHeader("HX-Trigger", "reloadMainTable");
     const shortURL = utils.getShortURL(link.address, link.domain);
     return res.render("partials/shortener", {
-      link: shortURL.link, 
+      link: shortURL.link,
       url: shortURL.url,
+      // avisa quando o mesmo destino já tinha um link; o novo é criado de
+      // qualquer forma, mas a pessoa fica sabendo que existe outro
+      ja_existia: anterior && utils.getShortURL(anterior.address, anterior.domain).link,
     });
   }
   
@@ -167,7 +241,7 @@ async function edit(req, res) {
   });
 
   if (!link) {
-    throw new CustomError("Link was not found.");
+    throw new CustomError("Link não encontrado.");
   }
 
   let isChanged = false;
@@ -202,7 +276,7 @@ async function edit(req, res) {
   });
 
   if (!isChanged) {
-    throw new CustomError("Should at least update one field.");
+    throw new CustomError("Altere pelo menos um campo.");
   }
 
   const { address, target, description, expire_in, password } = req.body;
@@ -222,9 +296,9 @@ async function edit(req, res) {
 
   // Check if custom link already exists
   if (tasks[0]) {
-    const error = "Custom URL is already in use.";
+    const error = "Este endereço personalizado já está em uso.";
     res.locals.errors = { address: error };
-    throw new CustomError("Custom URL is already in use.");
+    throw new CustomError("Este endereço personalizado já está em uso.");
   }
 
   // Update link
@@ -244,7 +318,7 @@ async function edit(req, res) {
   if (req.isHTML) {
     res.render("partials/links/edit", {
       swap_oob: true,
-      success: "Link has been updated.",
+      success: "Link atualizado.",
       ...utils.sanitize.link_html({ ...updatedLink }),
     });
     return;
@@ -260,7 +334,7 @@ async function editAdmin(req, res) {
   });
 
   if (!link) {
-    throw new CustomError("Link was not found.");
+    throw new CustomError("Link não encontrado.");
   }
 
   let isChanged = false;
@@ -295,7 +369,7 @@ async function editAdmin(req, res) {
   });
 
   if (!isChanged) {
-    throw new CustomError("Should at least update one field.");
+    throw new CustomError("Altere pelo menos um campo.");
   }
 
   const { address, target, description, expire_in, password } = req.body;
@@ -315,9 +389,9 @@ async function editAdmin(req, res) {
 
   // Check if custom link already exists
   if (tasks[0]) {
-    const error = "Custom URL is already in use.";
+    const error = "Este endereço personalizado já está em uso.";
     res.locals.errors = { address: error };
-    throw new CustomError("Custom URL is already in use.");
+    throw new CustomError("Este endereço personalizado já está em uso.");
   }
 
   // Update link
@@ -337,7 +411,7 @@ async function editAdmin(req, res) {
   if (req.isHTML) {
     res.render("partials/admin/links/edit", {
       swap_oob: true,
-      success: "Link has been updated.",
+      success: "Link atualizado.",
       ...utils.sanitize.link_admin({ ...updatedLink }),
     });
     return;
@@ -353,7 +427,7 @@ async function remove(req, res) {
   });
 
   if (!isRemoved) {
-    const messsage = error || "Could not delete the link.";
+    const messsage = error || "Não foi possível excluir o link.";
     throw new CustomError(messsage);
   }
 
@@ -368,7 +442,7 @@ async function remove(req, res) {
 
   return res
     .status(200)
-    .send({ message: "Link has been deleted successfully." });
+    .send({ message: "Link excluído." });
 };
 
 async function report(req, res) {
@@ -378,14 +452,14 @@ async function report(req, res) {
 
   if (req.isHTML) {
     res.render("partials/report/form", {
-      message: "Report was received. We'll take actions shortly."
+      message: "Denúncia recebida. Vamos analisar em breve."
     });
     return;
   }
   
   return res
     .status(200)
-    .send({ message: "Thanks for the report, we'll take actions shortly." });
+    .send({ message: "Obrigado pela denúncia. Vamos analisar em breve." });
 };
 
 async function ban(req, res) {
@@ -400,11 +474,11 @@ async function ban(req, res) {
   const link = await query.link.find({ uuid: id });
 
   if (!link) {
-    throw new CustomError("No link has been found.", 400);
+    throw new CustomError("Nenhum link encontrado.", 400);
   }
 
   if (link.banned) {
-    throw new CustomError("Link has been banned already.", 400);
+    throw new CustomError("Este link já está bloqueado.", 400);
   }
 
   const tasks = [];
@@ -422,7 +496,7 @@ async function ban(req, res) {
   // 4. ban target's host
   if (req.body.host) {
     const dnsRes = await dnsLookup(domain).catch(() => {
-      throw new CustomError("Couldn't fetch DNS info.");
+      throw new CustomError("Não foi possível consultar o DNS.");
     });
     const host = dnsRes?.address;
     tasks.push(query.host.add({ ...update, address: host }));
@@ -440,7 +514,7 @@ async function ban(req, res) {
 
   // 7. wait for all tasks to finish
   await Promise.all(tasks).catch((err) => {
-    throw new CustomError("Couldn't ban entries.");
+    throw new CustomError("Não foi possível bloquear os registros.");
   });
 
   // 8. send response
@@ -453,7 +527,7 @@ async function ban(req, res) {
     return;
   }
 
-  return res.status(200).send({ message: "Banned link successfully." });
+  return res.status(200).send({ message: "Link bloqueado." });
 };
 
 async function redirect(req, res, next) {
@@ -464,7 +538,7 @@ async function redirect(req, res, next) {
   if (isPreservedUrl) return next();
 
   // 1. If custom domain, get domain info
-  const host = utils.removeWww(req.headers.host);
+  const host = utils.getRequestHost(req);
   const domain =
     host !== env.DEFAULT_DOMAIN
       ? await query.domain.find({ address: host })
@@ -534,15 +608,88 @@ async function redirect(req, res, next) {
     queue.visit.add({
       userAgent: req.headers["user-agent"],
       ip: req.ip,
-      country: req.get("cf-ipcountry"),
+      country: utils.getRequestCountry(req),
       referrer: req.get("Referrer"),
       link
     });
   }
 
-  // 8. Redirect to target
+  // 8. Conversão pelo lado do servidor (Meta), quando configurada.
+  //
+  // Não é esperada: sai em segundo plano enquanto o visitante já segue para o
+  // destino. Uma indisponibilidade da Meta não pode atrasar — muito menos
+  // impedir — a abertura de um link.
+  if (!isBot) {
+    pixels.registrarClique(req, link.address);
+  }
+
+  // 9. Página de espera (monetização) ou redirecionamento direto
+  if (shouldShowInterstitial(req, isBot)) {
+    return renderInterstitial(req, res, link);
+  }
+
   return res.redirect(link.target);
 };
+
+/**
+ * Decide se o clique passa pela página de espera.
+ *
+ * Três situações nunca passam, de propósito:
+ *
+ * - requisição que não é HTML (API, curl, integração): quem consome a API quer
+ *   o 302, não uma página com anúncio.
+ * - robô, quando a opção está ligada: buscador e pré-visualização de rede
+ *   social não veem anúncio, e a espera só estragaria o compartilhamento.
+ * - a opção desligada: o link volta a redirecionar direto.
+ */
+function shouldShowInterstitial(req, isBot) {
+  if (!siteSettings.get("interstitial_enabled")) return false;
+  if (!req.isHTML) return false;
+  if (isBot && siteSettings.get("interstitial_skip_bots")) return false;
+  return true;
+}
+
+function renderInterstitial(req, res, link) {
+  // 3 a 60 segundos: abaixo de 3 nenhum anúncio carrega a tempo, acima de 60 a
+  // desistência é quase total
+  const bruto = Number.parseInt(siteSettings.get("interstitial_seconds"), 10);
+  const seconds = Math.min(60, Math.max(3, Number.isNaN(bruto) ? 7 : bruto));
+
+  const curto = utils.getShortURL(link.address, link.domain);
+
+  res.render("interstitial", {
+    title: siteSettings.get("interstitial_title") || "Preparando seu link",
+    interstitial_heading: siteSettings.get("interstitial_title") || "Preparando seu link",
+    interstitial_message: siteSettings.get("interstitial_message"),
+    target: link.target,
+    // exibido ao visitante para ele saber para onde vai antes de clicar
+    target_host: safeHost(link.target),
+    short_link: curto.link,
+    seconds,
+    open_new_tab: !!siteSettings.get("interstitial_open_new_tab"),
+    // As tags das plataformas entram aqui porque esta é a única página do
+    // fluxo em que o visitante fica parado alguns segundos — tempo que o
+    // script precisa para carregar e disparar. Num redirecionamento direto
+    // não haveria página onde colocá-las.
+    pixel_tags: siteSettings.get("pixel_on_interstitial")
+      ? pixels.tags(req, link.address)
+      : "",
+  });
+}
+
+/**
+ * Host do destino, para exibir ao visitante sem mostrar o caminho completo.
+ *
+ * Usa URL.parse e não `new URL(...)`: neste arquivo o identificador URL está
+ * ocupado pelo módulo node:url (linha 5), então `new URL()` lançaria TypeError.
+ */
+function safeHost(target) {
+  try {
+    return URL.parse(target).hostname || "";
+  } catch {
+    return "";
+  }
+}
 
 async function redirectProtected(req, res) {
   // 1. Get link
@@ -551,14 +698,14 @@ async function redirectProtected(req, res) {
 
   // 2. Throw error if no link
   if (!link || !link.password) {
-    throw new CustomError("Couldn't find the link.", 400);
+    throw new CustomError("Link não encontrado.", 400);
   }
 
   // 3. Check if password matches
   const matches = await bcrypt.compare(req.body.password, link.password);
 
   if (!matches) {
-    throw new CustomError("Password is not correct.", 401);
+    throw new CustomError("Senha incorreta.", 401);
   }
 
   // 4. Create visit
@@ -566,18 +713,24 @@ async function redirectProtected(req, res) {
     queue.visit.add({
       userAgent: req.headers["user-agent"],
       ip: req.ip,
-      country: req.get("cf-ipcountry"),
+      country: utils.getRequestCountry(req),
       referrer: req.get("Referrer"),
       link
     });
   }
 
   // 5. Send target
+  //
+  // Link com senha vai direto ao destino, sem passar pela página de espera.
+  // Mandá-lo de volta ao endereço curto criaria um laço — o visitante cairia
+  // outra vez no formulário de senha. Para passar pela espera seria preciso um
+  // token de uso único carregando a autorização, complexidade que não se paga
+  // para o volume de links protegidos.
   if (req.isHTML) {
     res.setHeader("HX-Redirect", link.target);
     res.render("partials/protected/form", {
       id: link.uuid,
-      message: "Redirecting...",
+      message: "Redirecionando...",
     });
     return;
   }
@@ -585,7 +738,7 @@ async function redirectProtected(req, res) {
 };
 
 async function redirectCustomDomainHomepage(req, res, next) {
-  const host = utils.removeWww(req.headers.host);
+  const host = utils.getRequestHost(req);
   if (host === env.DEFAULT_DOMAIN) {
     next();
     return;
@@ -622,19 +775,38 @@ async function stats(req, res) {
       res.status(200).send("");
       return;
     }
-    throw new CustomError("Link could not be found.");
+    throw new CustomError("Link não encontrado.");
   }
 
   const stats = await query.visit.find({ link_id: link.id }, link.visit_count);
 
   if (!stats) {
-    throw new CustomError("Could not get the short link stats. Try again later.");
+    throw new CustomError("Não foi possível carregar as estatísticas do link. Tente novamente mais tarde.");
   }
 
   if (req.isHTML) {
+    /**
+     * Lista de países por período, ao lado do mapa.
+     *
+     * O mapa sozinho não respondia "de onde veio o clique": era preciso
+     * caçar o país com o mouse, e as visitas sem país identificado não
+     * apareciam em canto nenhum — num servidor sem geoip e sem proxy isso
+     * significava mapa em branco e nenhuma explicação.
+     */
+    // os nomes de período (day/week/month/year) e a classe "hidden" são os
+    // mesmos que changeStatsPeriod() já usa nos gráficos: assim a tabela
+    // troca junto com o resto da tela, sem JavaScript novo
+    const paises = [
+      { periodo: "day",   itens: listarPaises(stats.lastDay.stats.country) },
+      { periodo: "week",  oculto: true, itens: listarPaises(stats.lastWeek.stats.country) },
+      { periodo: "month", oculto: true, itens: listarPaises(stats.lastMonth.stats.country) },
+      { periodo: "year",  oculto: true, itens: listarPaises(stats.lastYear.stats.country) },
+    ];
+
     res.render("partials/stats", {
       link: utils.sanitize.link_html(link),
       stats,
+      paises,
       map,
     });
     return;
@@ -646,7 +818,51 @@ async function stats(req, res) {
   });
 };
 
+/**
+ * Só os quatro cartões de métrica do painel.
+ *
+ * Existe para o painel acompanhar os cliques conforme eles acontecem: a tela
+ * pede este pedaço a cada 15 segundos e troca os números no lugar. Sem isso o
+ * resumo congelava no valor que tinha quando a página abriu, e um clique
+ * recebido agora só aparecia se a pessoa recarregasse na mão.
+ */
+async function resumo(req, res) {
+  const summary = await query.link.summary(req.user.id);
+
+  res.render("partials/links/resumo", {
+    layout: null,
+    summary,
+  });
+}
+
+/**
+ * De onde vem os cliques da conta, somando todos os links.
+ *
+ * Serve a visao geral. E pedido a cada 15 segundos pela propria tela, por
+ * isso devolve so o bloco e nao a pagina inteira.
+ */
+async function origem(req, res) {
+  const contagem = await query.visit.porPais(req.user.id, 30);
+  const lista = listarPaises(contagem);
+
+  // maior valor da lista, para a barra de cada linha ser proporcional ao
+  // primeiro colocado em vez de ao total (com muitos paises, todas as barras
+  // ficariam curtas demais para comparar)
+  const maior = lista.reduce((m, p) => Math.max(m, p.cliques), 0);
+
+  res.render("partials/links/origem", {
+    layout: null,
+    paises: lista.map(function (p) {
+      return { ...p, proporcao: maior > 0 ? Math.round((p.cliques / maior) * 100) : 0 };
+    }),
+    // todos sem pais: a tela explica o motivo em vez de so mostrar vazio
+    so_indefinidos: lista.length > 0 && lista.every(p => p.desconhecido),
+  });
+}
+
 module.exports = {
+  origem,
+  resumo,
   ban,
   create,
   edit,

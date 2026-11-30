@@ -1,4 +1,7 @@
-<div id="link-dialog" class="dialog">
+{{!-- O id é parametrizável porque a mesma caixa é usada em dois lugares: na
+      lista de links (id padrão "link-dialog") e no resultado do encurtador, que
+      precisa de uma caixa própria para os dois não colidirem na mesma página. --}}
+<div id="{{#if id}}{{id}}{{else}}link-dialog{{/if}}" class="dialog">
   <div class="box">
     <div class="content-wrapper"></div>
     <div class="loading">

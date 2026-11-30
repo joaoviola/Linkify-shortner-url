@@ -1,38 +1,109 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{html_lang}}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {{!-- o SVG vem primeiro: o navegador usa o primeiro formato que entende, e
+        em SVG o ícone fica nítido em qualquer densidade de tela --}}
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
   <link rel="icon" sizes="196x196" href="/images/favicon-196x196.png" />
   <link rel="icon" sizes="32x32" href="/images/favicon-32x32.png" />
   <link rel="icon" sizes="16x16" href="/images/favicon-16x16.png" />
   <link rel="apple-touch-icon" href="/images/favicon-196x196.png" />
-  <link rel="mask-icon" href="/images/icon.svg" color="blue" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#f3f3f3" />
-  <meta property="fb:app_id" content="123456789" />
+  <meta name="theme-color" content="{{theme_color}}" />
   <meta name="htmx-config" content='{"withCredentials":true}'>
-  <meta property="og:url" content="https://{{default_domain}}" />
+
+  <title>{{site_name}} | {{title}}</title>
+  <meta name="description" content="{{site_description}}" />
+
+  {{#if allow_indexing}}
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://{{default_domain}}{{current_path}}" />
+  {{else}}
+    <meta name="robots" content="noindex, nofollow" />
+  {{/if}}
+
+  <meta property="og:url" content="https://{{default_domain}}{{current_path}}" />
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="{{site_name}}" />
   <meta property="og:title" content="{{site_name}}" />
   <meta property="og:image" content="https://{{default_domain}}/images/card.png" />
-  <meta property="og:description" content="Free & Open Source Modern URL Shortener" />
-  <meta name="twitter:url" content="https://{{default_domain}}" />
+  <meta property="og:description" content="{{site_description}}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://{{default_domain}}{{current_path}}" />
   <meta name="twitter:title" content="{{site_name}}" />
-  <meta name="twitter:description" content="Free & Open Source Modern URL Shortener" />
+  <meta name="twitter:description" content="{{site_description}}" />
   <meta name="twitter:image" content="https://{{default_domain}}/images/card.png" />
-  <meta name="description" content="{{site_name}} is a free and open source URL shortener with custom domains and stats." />
-  <title>{{site_name}} | {{title}}</title>
+
+  {{!-- Dados estruturados. O Google usa para a caixa de busca do site e para o
+        bloco de perguntas frequentes no resultado — é o que os encurtadores que
+        ranqueiam organicamente têm e este não tinha. Só nas páginas públicas:
+        marcar o painel não traz nada e polui. --}}
+  {{#if allow_indexing}}
+    {{{structured_data}}}
+  {{/if}}
+
   <link rel="stylesheet" href="/css/styles.css">
+  {{!--
+    A cor de destaque escolhida no painel vale para a interface inteira.
+
+    Este bloco precisa ficar DEPOIS do <link> da folha de estilo: variavel
+    declarada antes perde para a declaracao de mesma especificidade que vem
+    dentro do arquivo. Foi o que aconteceu numa primeira tentativa - a cor
+    pegava em --color-primary (que ja era sobrescrita aqui) e nao pegava no
+    botao, que continuava com o degrade do tema antigo.
+
+    O botao principal passou a ser cor chapada: nao da para derivar um segundo
+    tom de uma cor escolhida pelo usuario sem chutar, e o degrade azul-para-roxo
+    era justamente a aparencia generica que se pediu para tirar.
+  --}}
+  <style>
+    :root {
+      --color-primary: {{theme_color}};
+      --sidebar-accent: {{theme_color}};
+      --button-bg-primary: {{theme_color}};
+      --button-bg-primary-box-shadow-color: color-mix(in srgb, {{theme_color}} 45%, transparent);
+      --focus-outline-color: color-mix(in srgb, {{theme_color}} 50%, transparent);
+      --outline-color: {{theme_color}};
+    }
+  </style>
   {{#each custom_styles}}
     <link rel="stylesheet" href="/css/{{this}}">
   {{/each}}
   {{{block "stylesheets"}}}
+
+  {{!-- Scripts de análise e verificação, definidos em /admin/settings.
+        Renderizados sem escape de propósito: são tags HTML completas e o campo
+        só pode ser editado por um administrador. --}}
+  {{{head_scripts}}}
+
+  {{!-- Pixels configurados em Configurações do site > Pixels e conversões.
+        Sem escape: são tags completas, montadas pelo servidor a partir de
+        campos validados, e não texto digitado solto. --}}
+  {{{pixel_tags}}}
+  {{#if show_ads}}
+    {{#each ads_head_scripts}}{{{this}}}{{/each}}
+  {{/if}}
 </head>
 <body>
-  <div class="main-wrapper">
-    {{{body}}}
-  </div>
+  {{!-- O menu lateral existe só dentro da conta. Página pública usa o fluxo
+        simples, de uma coluna, com o cabeçalho público. --}}
+  {{#if app_shell}}
+    <div class="app-shell">
+      {{> sidebar}}
+      <div class="sidebar-backdrop" onclick="toggleSidebar(false)" aria-hidden="true"></div>
+      <div class="app-main">
+        <div class="main-wrapper">
+          {{{body}}}
+        </div>
+      </div>
+    </div>
+  {{else}}
+    <div class="main-wrapper site-public">
+      {{{body}}}
+    </div>
+  {{/if}}
 
   {{{block "scripts"}}}
   <script src="/libs/htmx.min.js"></script>

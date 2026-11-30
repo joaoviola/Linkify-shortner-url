@@ -1,92 +1,62 @@
+/**
+ * Execução como processo de longa duração: VPS (pm2, systemd) e cPanel.
+ *
+ * O app em si mora em server/app.js, compartilhado com o caminho serverless
+ * (api/index.js). Aqui ficam só as partes que dependem de haver um processo
+ * vivo: o cron interno e o listen.
+ */
 const env = require("./env");
-
-const cookieParser = require("cookie-parser");
-const passport = require("passport");
-const express = require("express");
-const session = require("cookie-session");
-const helmet = require("helmet");
-const path = require("node:path");
-const hbs = require("hbs");
-
-const helpers = require("./handlers/helpers.handler");
-const renders = require("./handlers/renders.handler");
-const asyncHandler = require("./utils/asyncHandler");
-const locals = require("./handlers/locals.handler");
-const links = require("./handlers/links.handler");
-const routes = require("./routes");
-const utils = require("./utils");
-
 
 // run the cron jobs
 // the app might be running in cluster mode (multiple instances) so run the cron job only on one cluster (the first one)
 // NODE_APP_INSTANCE variable is added by pm2 automatically, if you're using something else to cluster your app, then make sure to set this variable
+//
+// Em serverless este arquivo não é usado: setInterval não sobrevive ao fim da
+// requisição. Lá a limpeza é agendada pelo cron da plataforma, que chama
+// /api/cron (ver vercel.json).
 if (env.NODE_APP_INSTANCE === 0) {
   require("./cron");
 }
 
-// intialize passport authentication library
-require("./passport");
+const settings = require("./settings");
+const app = require("./app");
 
-// create express app
-const app = express();
+// carrega as configurações do banco antes de aceitar requisições, para que o
+// primeiro acesso já veja o nome do site e o domínio dos links corretos
+settings.load(true).finally(function () {
+  // confere se o domínio configurado para os links realmente chega aqui; até a
+  // resposta voltar, os links saem pelo domínio da plataforma
+  require("./dominio").iniciar();
 
-// this tells the express app that it's running behind a proxy server
-// and thus it should get the IP address from the proxy server
-if (env.TRUST_PROXY) {
-  app.set("trust proxy", true);
-}
+  const server = app.listen(env.PORT, () => {
+    console.log(`> Ready on http://localhost:${env.PORT}`);
+  });
 
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cookieParser());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  /**
+   * Encerramento ordenado.
+   *
+   * Em container (Docker, Cloudflare Containers, Fly) a plataforma manda SIGTERM
+   * e espera o processo sair; sem tratar o sinal, o Node é morto à força depois
+   * do tempo limite, cortando requisições em andamento e deixando conexões de
+   * banco abertas. Também é o que diferencia um deploy limpo de um com erro 502
+   * durante a troca de versão.
+   */
+  function encerrar(sinal) {
+    console.log(`> ${sinal} recebido, encerrando`);
 
-// use cookie sessions only when OIDC is enabled
-// because only OIDC is using it
-if (env.OIDC_ENABLED) {
-  app.use(session({
-    keys: [env.JWT_SECRET],
-    maxAge: 1000 * 60 * 60 * 24 * 7, // expire after seven days
-  }));
-}
+    server.close(async function () {
+      try {
+        await require("./knex").destroy();
+      } catch {
+        // falha ao fechar o pool não deve impedir a saída
+      }
+      process.exit(0);
+    });
 
-// serve static
-app.use("/images", express.static("custom/images"));
-app.use("/css", express.static("custom/css", { extensions: ["css"] }));
-app.use(express.static("static"));
+    // se alguma conexão travar, não espera para sempre
+    setTimeout(() => process.exit(0), 10_000).unref();
+  }
 
-app.use(passport.initialize());
-app.use(locals.isHTML);
-app.use(locals.config);
-
-// template engine / serve html
-
-app.set("view engine", "hbs");
-app.set("views", [
-  path.join(__dirname, "../custom/views"),
-  path.join(__dirname, "views"),
-]);
-utils.registerHandlebarsHelpers();
-
-// if is custom domain, redirect to the set homepage
-app.use(asyncHandler(links.redirectCustomDomainHomepage));
-
-// render html pages
-app.use("/", routes.render);
-
-// handle api requests
-app.use("/api/v2", routes.api);
-app.use("/api", routes.api);
-
-// finally, redirect the short link to the target
-app.get("/:id", asyncHandler(links.redirect));
-
-// 404 pages that don't exist
-app.get("*", renders.notFound);
-
-// handle errors coming from above routes
-app.use(helpers.error);
-  
-app.listen(env.PORT, () => {
-  console.log(`> Ready on http://localhost:${env.PORT}`);
+  process.on("SIGTERM", () => encerrar("SIGTERM"));
+  process.on("SIGINT", () => encerrar("SIGINT"));
 });

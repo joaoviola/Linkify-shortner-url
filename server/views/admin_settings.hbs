@@ -1,0 +1,11 @@
+{{> header}}
+<section id="site-settings" class="section-container">
+  <h1>Configurações do site</h1>
+  <p class="settings-intro">
+    O que você salvar aqui vale na hora, sem reiniciar o servidor. Os valores em
+    branco voltam a usar o padrão definido no arquivo <code>.env</code>.
+  </p>
+
+  {{> admin/settings/form}}
+</section>
+{{> footer}}

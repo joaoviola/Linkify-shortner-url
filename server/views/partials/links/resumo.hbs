@@ -1,0 +1,34 @@
+{{!--
+  Os quatro cartões do topo do painel.
+
+  Saíram de dentro de dashboard.hbs para um parcial próprio porque é isto que
+  o servidor devolve a cada 15 segundos, para os números acompanharem os
+  cliques sem recarregar a página. A marcação e as classes são as mesmas de
+  antes — quem olha a tela não vê diferença nenhuma.
+--}}
+<div class="dash-card">
+  <p class="dash-card-label">Links criados</p>
+  <p class="dash-card-value">{{summary.total_links}}</p>
+</div>
+<div class="dash-card">
+  <p class="dash-card-label">Cliques no total</p>
+  <p class="dash-card-value">{{summary.total_clicks}}</p>
+</div>
+<div class="dash-card">
+  <p class="dash-card-label">Cliques em 7 dias</p>
+  <p class="dash-card-value">{{summary.clicks_last_week}}</p>
+</div>
+<div class="dash-card">
+  <p class="dash-card-label">Link mais acessado</p>
+  {{#if summary.top_link}}
+    <p class="dash-card-value dash-card-value-small">
+      <a href="{{summary.top_link.url}}" target="_blank" rel="noopener noreferrer">
+        {{summary.top_link.link}}
+      </a>
+    </p>
+    <p class="dash-card-note">{{summary.top_link.visit_count}} cliques</p>
+  {{else}}
+    <p class="dash-card-value dash-card-value-small">—</p>
+    <p class="dash-card-note">nenhum clique ainda</p>
+  {{/if}}
+</div>

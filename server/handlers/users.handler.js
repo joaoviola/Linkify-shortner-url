@@ -24,7 +24,7 @@ async function remove(req, res) {
     utils.deleteCurrentToken(res);
     res.setHeader("HX-Trigger-After-Swap", "redirectToHomepage");
     res.render("partials/settings/delete_account", {
-      success: "Account has been deleted. Logging out..."
+      success: "Conta excluída. Encerrando a sessão..."
     });
     return;
   }
@@ -36,7 +36,7 @@ async function removeByAdmin(req, res) {
   const user = await query.user.find({ id: req.params.id });
 
   if (!user) {
-    const message = "Could not find the user.";
+    const message = "Usuário não encontrado.";
     if (req.isHTML) {
       return res.render("partials/admin/dialog/message", {
         layout: false,
@@ -58,7 +58,7 @@ async function removeByAdmin(req, res) {
     return;
   }
   
-  return res.status(200).send({ message: "User has been deleted successfully." });
+  return res.status(200).send({ message: "Usuário excluído." });
 };
 
 async function getAdmin(req, res) {
@@ -86,7 +86,7 @@ async function getAdmin(req, res) {
   if (req.isHTML) {
     res.render("partials/admin/users/table", {
       total,
-      total_formatted: total.toLocaleString("en-US"),
+      total_formatted: total.toLocaleString("pt-BR"),
       limit,
       skip,
       users,
@@ -114,11 +114,11 @@ async function ban(req, res) {
   const user = await query.user.find({ id });
 
   if (!user) {
-    throw new CustomError("No user has been found.", 400);
+    throw new CustomError("Nenhum usuário encontrado.", 400);
   }
 
   if (user.banned) {
-    throw new CustomError("User has been banned already.", 400);
+    throw new CustomError("Este usuário já está bloqueado.", 400);
   }
 
   const tasks = [];
@@ -138,7 +138,7 @@ async function ban(req, res) {
 
   // 5. wait for all tasks to finish
   await Promise.all(tasks).catch((err) => {
-    throw new CustomError("Couldn't ban entries.");
+    throw new CustomError("Não foi possível bloquear os registros.");
   });
 
   // 6. send response
@@ -151,7 +151,7 @@ async function ban(req, res) {
     return;
   }
 
-  return res.status(200).send({ message: "Banned user successfully." });
+  return res.status(200).send({ message: "Usuário bloqueado." });
 }
 
 async function create(req, res) {
@@ -172,7 +172,7 @@ async function create(req, res) {
     return;
   }
 
-  return res.status(201).send({ message: "The user has been created successfully." });
+  return res.status(201).send({ message: "Usuário criado com sucesso." });
 }
 
 module.exports = {

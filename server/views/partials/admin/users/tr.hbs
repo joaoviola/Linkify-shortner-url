@@ -7,7 +7,7 @@
     <p class="description">
       {{#if domains}}
         <a
-          aria-label="View domains" 
+          aria-label="Ver domínios" 
           data-tooltip="View domains" 
           hx-get="/api/domains/admin"
           hx-target="closest table"
@@ -20,7 +20,7 @@
           {{domains}}
         </a>
       {{else}}
-        <span>No domains</span>
+        <span>Nenhum domínio</span>
       {{/if}}
     </p>
   </td>
@@ -29,9 +29,9 @@
   </td>
   <td class="users-verified">
     {{#if verified}}
-      <span class="status green">VERIFIED</span>
+      <span class="status green">VERIFICADO</span>
     {{else}}
-      <span class="status gray">NOT VERIFIED</span>
+      <span class="status gray">NÃO VERIFICADO</span>
     {{/if}}
   </td>
   <td class="users-role">
@@ -47,7 +47,7 @@
     {{else}}
       <a
         data-tooltip="View links"
-        aria-label="View links"
+        aria-label="Ver links"
         hx-get="/api/links/admin"
         hx-target="closest table"
         hx-swap="outerHTML" 

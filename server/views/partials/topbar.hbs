@@ -1,0 +1,28 @@
+{{!-- Barra superior da área da conta. A navegação mora em partials/sidebar.hbs,
+      renderizada pelo layout, então aqui só ficam o botão que abre o menu no
+      mobile, a marca (também só no mobile, onde a sidebar está recolhida) e o
+      banner de anúncio do topo. --}}
+<header class="topbar">
+  <button
+    type="button"
+    class="topbar-menu"
+    title="Abrir menu"
+    aria-label="Abrir menu"
+    aria-expanded="false"
+    aria-controls="sidebar"
+    onclick="toggleSidebar()"
+  >
+    <span></span>
+    <span></span>
+    <span></span>
+  </button>
+
+  <a class="topbar-brand" href="/" title="Página inicial">
+    {{> logo tamanho="22"}}
+    {{site_name}}
+  </a>
+
+  {{!-- esta barra só existe logado, então não há botão de entrar aqui --}}
+</header>
+
+{{#if show_ads}}{{> ads_slot items=ads.topo extra="ad-slot-top"}}{{/if}}

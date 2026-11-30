@@ -1,17 +1,47 @@
+{{#if show_ads}}{{> ads_slot items=ads.rodape extra="ad-slot-footer"}}{{/if}}
+
+{{!-- sem texto, sem páginas legais, sem denúncia e sem contato não há rodapé a
+      exibir: renderizar um <p> vazio só abriria espaço morto no fim da página --}}
+{{#if has_footer}}
 <footer>
   <p>
-    Powered by <a href="https://github.com/thedevs-network/kutt" title="The Devs" target="_blank" rel="noopener noreferrer">Kutt</a> <span>|</span> 
-    <a href="/terms" title="Terms of Service">Terms of Service</a>
-    {{#if report_email}} 
-     <span>|</span>
-     <a href="/report" title="Report abuse">Report Abuse</a>
+    {{#if footer_text}}
+      <span class="footer-text">{{footer_text}}</span>
+    {{/if}}
+    {{#if footer_show_terms}}
+      <a href="/terms" title="Termos de uso">Termos de uso</a>
+      <a href="/privacy" title="Política de privacidade">Privacidade</a>
+      <a href="/cookies" title="Política de cookies">Cookies</a>
+    {{/if}}
+    {{#if report_email}}
+      <a href="/report" title="Denunciar abuso">Denunciar abuso</a>
     {{/if}}
     {{#if contact_email}}
-      <span>|</span> 
       <button class="link" hx-get="/get-support-email" hx-swap="outerHTML">
         <span>{{> icons/spinner}}</span>
-        Contact us
+        Falar com o suporte
       </button>
     {{/if}}
   </p>
 </footer>
+{{/if}}
+
+{{#if cookie_banner_enabled}}
+  {{!-- Aviso de cookies. Some ao ser aceito e o estado fica em localStorage,
+        não em cookie — guardar a aceitação de cookies num cookie seria
+        justamente o que algumas jurisdições questionam. --}}
+  <div id="cookie-banner" class="cookie-banner" hidden>
+    <p>
+      {{#if cookie_banner_text}}
+        {{cookie_banner_text}}
+      {{else}}
+        Usamos cookies para manter seu login e, quando houver anúncios, para
+        medir audiência.
+      {{/if}}
+      <a href="/cookies">Saiba mais</a>.
+    </p>
+    <button type="button" class="primary" onclick="aceitarCookies()">
+      Entendi
+    </button>
+  </div>
+{{/if}}

@@ -1,0 +1,45 @@
+# Configuração do Cloudflare Worker de borda do Linkify.
+#
+# Deploy:
+#   npm install -g wrangler
+#   cd worker
+#   wrangler login
+#   wrangler deploy
+#
+# O passo a passo completo, incluindo o registro DNS da origem, está na
+# seção 3.10 do DEPLOY.md.
+
+name = "linkify-edge"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+# AJUSTE: a rota que o Worker intercepta.
+# Use o domínio dos links curtos. O zone_name é o domínio raiz na Cloudflare.
+[[routes]]
+pattern = "links.seudominio.com/*"
+zone_name = "seudominio.com"
+
+[vars]
+# AJUSTE: endereço da sua VPS, acessível sem passar pelo Worker.
+#
+# NÃO aponte para o mesmo hostname da rota acima: a requisição voltaria para o
+# Worker e entraria em laço. Crie um registro DNS "origin" com a nuvem GRIS
+# (DNS only) apontando para o IP da VPS e use ele aqui.
+ORIGIN = "https://origin.seudominio.com"
+
+# Tempo, em segundos, que um redirecionamento fica no cache da borda.
+# É também o atraso máximo para um link editado ou excluído deixar de responder
+# o destino antigo. 60s é um meio seguro; suba para 300 se os links nunca mudam.
+CACHE_TTL = "60"
+
+# OPCIONAL - segredo compartilhado com a origem.
+# Preenchido aqui, o Worker envia o cabeçalho X-Edge-Secret em toda requisição.
+# No Nginx da VPS você pode então recusar quem não vem pelo Worker, fechando o
+# acesso direto ao IP de origem. Veja o exemplo na seção 3.10 do DEPLOY.md.
+#
+# Não coloque o valor neste arquivo se ele for para um repositório público —
+# use `wrangler secret put ORIGIN_SECRET` em vez disso.
+# ORIGIN_SECRET = ""
+
+[observability]
+enabled = true

@@ -1,9 +1,9 @@
-<h2>
-  Custom domain
+<h2 id="dominios">
+  Domínio próprio
 </h2>
 <p>
-  You can set a custom domain for your short URLs, so instead of
-  <b>{{default_domain}}/shorturl</b> you can have
+  Você pode usar um domínio próprio nos seus links curtos. Assim, em vez de
+  <b>{{default_domain}}/shorturl</b> você pode ter
   <b>yoursite.com/shorturl.</b>
 </p>
 
@@ -13,19 +13,19 @@
     {{#if server_ip_address}}
       <b>{{server_ip_address}}</b>
     {{else}}
-      our <b>IP address</b>
+      our <b>Endereço IP</b>
     {{/if}} or your subdomain's CNAME record to
-    <b>{{server_cname_address}}</b>. If you're using <b>Cloudflare</b>,
-    make sure to use <b>DNS only</b> mode for your subdomain.
+    <b>{{server_cname_address}}</b>. Se você usa <b>Cloudflare</b>,
+    make sure to use <b>somente DNS</b> no seu subdomínio.
   </p>
-  <p>Then, add the domain via the form below:</p>
+  <p>Depois, cadastre o domínio no formulário abaixo:</p>
 {{else}}
   <p>
     Point your domain's A record to 
     {{#if server_ip_address}}
       <b>{{server_ip_address}}</b>
     {{else}}
-      our <b>IP address</b>
+      our <b>Endereço IP</b>
     {{/if}} 
     then add the domain via the form below:
   </p>
@@ -43,7 +43,7 @@
     hx-on::after-request="event.srcElement.classList.add('hidden')"
   >
     <span>{{> icons/plus}}</span>
-    Add domain
+    Adicionar domínio
   </button>
   {{> icons/spinner}}
   <div id="domain-form-wrapper">

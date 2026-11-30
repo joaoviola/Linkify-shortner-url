@@ -20,47 +20,47 @@ const sanitizeCheckbox = value => value === true || value === "on" || value;
 const createLink = [
   body("target")
     .exists({ checkNull: true, checkFalsy: true })
-    .withMessage("Target is missing.")
+    .withMessage("Informe o link de destino.")
     .isString()
     .trim()
     .isLength({ min: 1, max: 2040 })
-    .withMessage("Maximum URL length is 2040.")
+    .withMessage("A URL deve ter no máximo 2040 caracteres.")
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value) || /^(?!https?|ftp)(\w+:|\/\/)/.test(value))
-    .withMessage("URL is not valid.")
+    .withMessage("URL inválida.")
     .custom(value => utils.removeWww(URL.parse(value).host) !== env.DEFAULT_DOMAIN)
     .withMessage(`${env.DEFAULT_DOMAIN} URLs are not allowed.`),
   body("password")
     .optional({ nullable: true, checkFalsy: true })
     .custom(checkUser)
-    .withMessage("Only users can use this field.")
+    .withMessage("Este campo é exclusivo de usuários cadastrados.")
     .isString()
     .isLength({ min: 3, max: 64 })
-    .withMessage("Password length must be between 3 and 64."),
+    .withMessage("A senha deve ter entre 3 e 64 caracteres."),
   body("customurl")
     .optional({ nullable: true, checkFalsy: true })
     .custom(checkUser)
-    .withMessage("Only users can use this field.")
+    .withMessage("Este campo é exclusivo de usuários cadastrados.")
     .isString()
     .trim()
     .isLength({ min: 1, max: 64 })
-    .withMessage("Custom URL length must be between 1 and 64.")
+    .withMessage("O endereço personalizado deve ter entre 1 e 64 caracteres.")
     .custom(value => utils.customAddressRegex.test(value) || utils.customAlphabetRegex.test(value))
-    .withMessage("Custom URL is not valid.")
+    .withMessage("Endereço personalizado inválido.")
     .custom(value => !utils.preservedURLs.some(url => url.toLowerCase() === value))
-    .withMessage("You can't use this custom URL."),
+    .withMessage("Não é possível usar este endereço personalizado."),
   body("reuse")
     .optional({ nullable: true })
     .custom(checkUser)
-    .withMessage("Only users can use this field.")
+    .withMessage("Este campo é exclusivo de usuários cadastrados.")
     .isBoolean()
-    .withMessage("Reuse must be boolean."),
+    .withMessage("O campo de reuso deve ser verdadeiro ou falso."),
   body("description")
     .optional({ nullable: true, checkFalsy: true })
     .isString()
     .trim()
     .isLength({ min: 1, max: 2040 })
-    .withMessage("Description length must be between 1 and 2040."),
+    .withMessage("A descrição deve ter entre 1 e 2040 caracteres."),
   body("expire_in")
     .optional({ nullable: true, checkFalsy: true })
     .isString()
@@ -72,18 +72,18 @@ const createLink = [
         return false;
       }
     })
-    .withMessage("Expire format is invalid. Valid examples: 1m, 8h, 42 days.")
+    .withMessage("Formato de expiração inválido. Exemplos válidos: 1m, 8h, 42 days.")
     .customSanitizer(ms)
     .custom(value => value >= ms("1m"))
-    .withMessage("Expire time should be more than 1 minute.")
+    .withMessage("O prazo de expiração deve ser maior que 1 minuto.")
     .customSanitizer(value => utils.dateToUTC(addMilliseconds(new Date(), value))),
   body("domain")
     .optional({ nullable: true, checkFalsy: true })
     .customSanitizer(value => value === env.DEFAULT_DOMAIN ? null : value)
     .custom(checkUser)
-    .withMessage("Only users can use this field.")
+    .withMessage("Este campo é exclusivo de usuários cadastrados.")
     .isString()
-    .withMessage("Domain should be string.")
+    .withMessage("O domínio deve ser um texto.")
     .customSanitizer(value => value.toLowerCase())
     .custom(async (address, { req }) => {
       const domain = await query.domain.find({
@@ -94,7 +94,7 @@ const createLink = [
 
       if (!domain) return Promise.reject();
     })
-    .withMessage("You can't use this domain.")
+    .withMessage("Não é possível usar este domínio.")
 ];
 
 const editLink = [
@@ -103,27 +103,27 @@ const editLink = [
     .isString()
     .trim()
     .isLength({ min: 1, max: 2040 })
-    .withMessage("Maximum URL length is 2040.")
+    .withMessage("A URL deve ter no máximo 2040 caracteres.")
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value) || /^(?!https?|ftp)(\w+:|\/\/)/.test(value))
-    .withMessage("URL is not valid.")
+    .withMessage("URL inválida.")
     .custom(value => utils.removeWww(URL.parse(value).host) !== env.DEFAULT_DOMAIN)
     .withMessage(`${env.DEFAULT_DOMAIN} URLs are not allowed.`),
   body("password")
     .optional({ nullable: true, checkFalsy: true })
     .isString()
     .isLength({ min: 3, max: 64 })
-    .withMessage("Password length must be between 3 and 64."),
+    .withMessage("A senha deve ter entre 3 e 64 caracteres."),
   body("address")
     .optional({ checkFalsy: true, nullable: true })
     .isString()
     .trim()
     .isLength({ min: 1, max: 64 })
-    .withMessage("Custom URL length must be between 1 and 64.")
+    .withMessage("O endereço personalizado deve ter entre 1 e 64 caracteres.")
     .custom(value => utils.customAddressRegex.test(value) || utils.customAlphabetRegex.test(value))
     .withMessage("Custom URL is not valid")
     .custom(value => !utils.preservedURLs.some(url => url.toLowerCase() === value))
-    .withMessage("You can't use this custom URL."),
+    .withMessage("Não é possível usar este endereço personalizado."),
   body("expire_in")
     .optional({ nullable: true, checkFalsy: true })
     .isString()
@@ -135,38 +135,38 @@ const editLink = [
         return false;
       }
     })
-    .withMessage("Expire format is invalid. Valid examples: 1m, 8h, 42 days.")
+    .withMessage("Formato de expiração inválido. Exemplos válidos: 1m, 8h, 42 days.")
     .customSanitizer(ms)
     .custom(value => value >= ms("1m"))
-    .withMessage("Expire time should be more than 1 minute.")
+    .withMessage("O prazo de expiração deve ser maior que 1 minuto.")
     .customSanitizer(value => utils.dateToUTC(addMilliseconds(new Date(), value))),
   body("description")
     .optional({ nullable: true, checkFalsy: true })
     .isString()
     .trim()
     .isLength({ min: 0, max: 2040 })
-    .withMessage("Description length must be between 0 and 2040."),
-  param("id", "ID is invalid.")
+    .withMessage("A descrição deve ter no máximo 2040 caracteres."),
+  param("id", "Identificador inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 36, max: 36 })
 ];
 
 const redirectProtected = [
-  body("password", "Password is invalid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isString()
     .isLength({ min: 3, max: 64 })
-    .withMessage("Password length must be between 3 and 64."),
-  param("id", "ID is invalid.")
+    .withMessage("A senha deve ter entre 3 e 64 caracteres."),
+  param("id", "Identificador inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 36, max: 36 })
 ];
 
 const addDomain = [
-  body("address", "Domain is not valid.")
+  body("address", "Domínio inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 3, max: 64 })
-    .withMessage("Domain length must be between 3 and 64.")
+    .withMessage("O domínio deve ter entre 3 e 64 caracteres.")
     .trim()
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value))
@@ -175,24 +175,24 @@ const addDomain = [
       return utils.removeWww(parsed.hostname || parsed.href);
     })
     .custom(value => value !== env.DEFAULT_DOMAIN)
-    .withMessage("You can't use the default domain.")
+    .withMessage("Não é possível usar o domínio padrão do site.")
     .custom(async value => {
       const domain = await query.domain.find({ address: value });
       if (domain?.user_id || domain?.banned) return Promise.reject();
     })
-    .withMessage("You can't add this domain."),
+    .withMessage("Não é possível cadastrar este domínio."),
   body("homepage")
     .optional({ checkFalsy: true, nullable: true })
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value) || /^(?!https?|ftp)(\w+:|\/\/)/.test(value))
-    .withMessage("Homepage is not valid.")
+    .withMessage("Endereço da página inicial inválido.")
 ];
 
 const addDomainAdmin = [
-  body("address", "Domain is not valid.")
+  body("address", "Domínio inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 3, max: 64 })
-    .withMessage("Domain length must be between 3 and 64.")
+    .withMessage("O domínio deve ter entre 3 e 64 caracteres.")
     .trim()
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value))
@@ -201,17 +201,17 @@ const addDomainAdmin = [
       return utils.removeWww(parsed.hostname || parsed.href);
     })
     .custom(value => value !== env.DEFAULT_DOMAIN)
-    .withMessage("You can't add the default domain.")
+    .withMessage("Não é possível cadastrar o domínio padrão do site.")
     .custom(async value => {
       const domain = await query.domain.find({ address: value });
       if (domain) return Promise.reject();
     })
-    .withMessage("Domain already exists."),
+    .withMessage("Este domínio já está cadastrado."),
   body("homepage")
     .optional({ checkFalsy: true, nullable: true })
     .customSanitizer(utils.addProtocol)
     .custom(value => utils.urlRegex.test(value) || /^(?!https?|ftp)(\w+:|\/\/)/.test(value))
-    .withMessage("Homepage is not valid."),
+    .withMessage("Endereço da página inicial inválido."),
   body("banned")
     .optional({ nullable: true })
     .customSanitizer(sanitizeCheckbox)
@@ -219,7 +219,7 @@ const addDomainAdmin = [
 ]
 
 const removeDomain = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -228,7 +228,7 @@ const removeDomain = [
 ];
 
 const removeDomainAdmin = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -241,7 +241,7 @@ const removeDomainAdmin = [
 ];
 
 const deleteLink = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -250,7 +250,7 @@ const deleteLink = [
 ];
 
 const reportLink = [
-  body("link", "No link has been provided.")
+  body("link", "Nenhum link foi informado.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -263,7 +263,7 @@ const reportLink = [
 ];
 
 const banLink = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -296,7 +296,7 @@ const banLink = [
 ];
 
 const banUser = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -317,7 +317,7 @@ const banUser = [
 ];
 
 const banDomain = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -338,23 +338,23 @@ const banDomain = [
 ];
 
 const createUser = [
-  body("password", "Password is not valid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("email", "Email is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 1, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
     .custom(async (value, { req }) => {
       const user = await query.user.find({ email: value });
       if (user) 
         return Promise.reject();
     })
-    .withMessage("User already exists."),
-  body("role", "Role is not valid.")
+    .withMessage("Este usuário já existe."),
+  body("role", "Perfil inválido.")
     .optional({ nullable: true, checkFalsy: true })
     .trim()
     .isIn([ROLES.USER, ROLES.ADMIN]),
@@ -373,7 +373,7 @@ const createUser = [
 ];
 
 const getStats = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({
       checkFalsy: true,
       checkNull: true
@@ -382,20 +382,26 @@ const getStats = [
 ];
 
 const signup = [
-  body("password", "Password is not valid.")
+  body("name")
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 120 })
+    .withMessage("O nome precisa ter entre 2 e 120 caracteres."),
+
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("email", "Email is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 0, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
 ];
 
 const signupEmailTaken = [
-  body("email", "Email is not valid.")
+  body("email", "E-mail inválido.")
     .custom(async (value, { req }) => {
       const user = await query.user.find({ email: value });
 
@@ -407,96 +413,96 @@ const signupEmailTaken = [
         return Promise.reject();
       }
     })
-    .withMessage("You can't use this email address.")
+    .withMessage("Não é possível usar este e-mail.")
 ];
 
 const login = [
-  body("password", "Password is not valid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("email", "Email is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 1, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
 ];
 
 const createAdmin = [
-  body("password", "Password is not valid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("email", "Email is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 0, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
 ];
 
 const changePassword = [
-  body("currentpassword", "Password is not valid.")
+  body("currentpassword", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("newpassword", "Password is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("newpassword", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres.")
 ];
 
 const changeEmail = [
-  body("password", "Password is not valid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("email", "Email address is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 1, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
 ];
 
 const resetPassword = [
-  body("email", "Email is not valid.")
+  body("email", "E-mail inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .trim()
     .isLength({ min: 0, max: 255 })
-    .withMessage("Email length must be max 255.")
+    .withMessage("O e-mail deve ter no máximo 255 caracteres.")
     .isEmail()
 ];
 
 const newPassword = [
-  body("reset_password_token", "Reset password token is invalid.")
+  body("reset_password_token", "O link de redefinição de senha é inválido ou expirou.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 36, max: 36 }),
-  body("new_password", "Password is not valid.")
+  body("new_password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
-    .withMessage("Password length must be between 8 and 64."),
-  body("repeat_password", "Password is not valid.")
+    .withMessage("A senha deve ter entre 8 e 64 caracteres."),
+  body("repeat_password", "Senha inválida.")
     .custom((repeat_password, { req }) => {
       return repeat_password === req.body.new_password;
     })
-    .withMessage("Passwords don't match."),
+    .withMessage("As senhas não conferem."),
 ];
 
 const deleteUser = [
-  body("password", "Password is not valid.")
+  body("password", "Senha inválida.")
     .exists({ checkFalsy: true, checkNull: true })
     .isLength({ min: 8, max: 64 })
     .custom(async (password, { req }) => {
       const isMatch = await bcrypt.compare(password, req.user.password);
       if (!isMatch) return Promise.reject();
     })
-    .withMessage("Password is not correct.")
+    .withMessage("Senha incorreta.")
 ];
 
 const deleteUserByAdmin = [
-  param("id", "ID is invalid.")
+  param("id", "Identificador inválido.")
     .exists({ checkFalsy: true, checkNull: true })
     .isNumeric()
 ];
@@ -508,7 +514,7 @@ async function bannedDomain(domain) {
   });
 
   if (isBanned) {
-    throw new utils.CustomError("Domain is banned.", 400);
+    throw new utils.CustomError("Este domínio está bloqueado.", 400);
   }
 };
 
@@ -529,7 +535,7 @@ async function bannedHost(domain) {
   }
 
   if (isBanned) {
-    throw new utils.CustomError("URL is containing malware/scam.", 400);
+    throw new utils.CustomError("Esta URL contém malware ou golpe.", 400);
   }
 };
 

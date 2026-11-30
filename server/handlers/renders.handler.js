@@ -1,3 +1,4 @@
+const siteSettings = require("../settings");
 const query = require("../queries");
 const utils = require("../utils");
 const env = require("../env");
@@ -8,14 +9,82 @@ const env = require("../env");
 *
 **/
 
+/**
+ * A raiz do site atende dois públicos diferentes:
+ *
+ * - logado:    painel da conta, com os números no topo e a lista de links.
+ *              Ganha o menu lateral.
+ * - deslogado: página de apresentação do serviço, com cabeçalho público.
+ *              Sem menu lateral — a navegação da conta não serve para quem
+ *              ainda não entrou.
+ */
 async function homepage(req, res) {
-  if (env.DISALLOW_ANONYMOUS_LINKS && !req.user) {
-    res.redirect("/login");
+  if (req.user) {
+    res.locals.app_shell = true;
+
+    const summary = await query.link.summary(req.user.id);
+
+    res.render("dashboard", {
+      title: "Meu painel",
+      summary,
+      // só mostra os cartões depois do primeiro link: numa conta nova quatro
+      // zeros não informam nada e só empurram o campo de encurtar para baixo
+      show_summary: summary.total_links > 0,
+    });
     return;
   }
+
+  const site_name = siteSettings.get("site_name");
+  const dominio = siteSettings.get("main_domain") || env.DEFAULT_DOMAIN;
+  const base = "https://" + dominio;
+  const faq = perguntasFrequentes(res.locals.idioma);
+
   res.render("homepage", {
-    title: "Free modern URL shortener",
+    title: siteSettings.get("site_tagline") || "Encurtador de links gratuito",
+    faq,
+    structured_data: utils.structuredData({ site_name, base, faq }),
   });
+}
+
+/**
+ * Perguntas frequentes da página inicial.
+ *
+ * Servem a dois propósitos ao mesmo tempo: respondem o visitante e alimentam o
+ * bloco de FAQ do Google (schema FAQPage). É o conteúdo que faz um encurtador
+ * aparecer em busca orgânica — sem texto na página, não há o que ranquear.
+ *
+ * Montadas a partir do arquivo de idiomas, e não de uma lista fixa aqui: a
+ * página e os dados estruturados precisam dizer exatamente a mesma coisa, e
+ * manter duas listas à mão garantiria que uma hora elas divergiriam.
+ */
+function perguntasFrequentes(idioma) {
+  const { t } = require("../i18n");
+  const perguntas = [];
+
+  for (let n = 1; n <= 7; n++) {
+    perguntas.push({
+      q: t("home.faq.p" + n, idioma),
+      a: t("home.faq.r" + n, idioma),
+    });
+  }
+
+  return perguntas;
+}
+
+/**
+ * Os quatro cartões de recurso da página inicial.
+ *
+ * O ícone é o nome do símbolo do Material, como na interface entregue.
+ */
+function recursosDaHome(idioma) {
+  const { t } = require("../i18n");
+
+  return [
+    { icone: "pie_chart", titulo: t("home.f1.titulo", idioma), texto: t("home.f1.texto", idioma) },
+    { icone: "edit", titulo: t("home.f2.titulo", idioma), texto: t("home.f2.texto", idioma) },
+    { icone: "qr_code_2", titulo: t("home.f3.titulo", idioma), texto: t("home.f3.texto", idioma) },
+    { icone: "shield", titulo: t("home.f4.titulo", idioma), texto: t("home.f4.texto", idioma) },
+  ];
 }
 
 async function login(req, res) {
@@ -25,14 +94,14 @@ async function login(req, res) {
   }
   
   res.render("login", {
-    title: "Log in or sign up"
+    title: "Entrar ou criar conta"
   });
 }
 
 function logout(req, res) {
   utils.deleteCurrentToken(res);
   res.render("logout", {
-    title: "Logging out.."
+    title: "Encerrando a sessão.."
   });
 }
 
@@ -43,53 +112,100 @@ async function createAdmin(req, res) {
     return;
   }
   res.render("create_admin", {
-    title: "Create admin account"
+    title: "Criar conta de administrador"
   });
 }
 
 function notFound(req, res) {
   res.status(404).render("404", {
-    title: "404 - Not found"
+    title: "404 - Página não encontrada"
+  });
+}
+
+// Página dedicada à lista de links.
+// Antes o menu apontava para "/#links", uma âncora que não existia em nenhuma
+// view — clicar em "Meus links" não levava a lugar nenhum.
+function links(req, res) {
+  res.render("links", {
+    title: "Meus links"
   });
 }
 
 function settings(req, res) {
   res.render("settings", {
-    title: "Settings"
+    title: "Configurações"
   });
 }
 
+/**
+ * Painel de administração.
+ *
+ * As três listas (links, usuários, domínios) são abas carregadas por htmx
+ * dentro da mesma tabela. Antes só dava para alcançá-las clicando na aba, o que
+ * escondia a lista de usuários de quem não sabia que ela existia. Agora a aba
+ * inicial vem da URL, então o menu lateral consegue apontar direto para cada
+ * uma.
+ */
 function admin(req, res) {
+  const ABAS = ["links", "usuarios", "dominios"];
+  const aba = ABAS.includes(req.query.aba) ? req.query.aba : "links";
+
   res.render("admin", {
-    title: "Admin"
+    title: "Administração",
+    // o título da tabela é definido pelo próprio partial dela, por hx-swap-oob;
+    // aqui só escolhemos qual tabela renderizar
+    tab_links: aba === "links",
+    tab_usuarios: aba === "usuarios",
+    tab_dominios: aba === "dominios",
+  });
+}
+
+// monta o painel /admin/settings a partir do catálogo em server/settings.js,
+// então adicionar uma configuração nova não exige mexer nesta view
+function adminSettings(req, res) {
+  const active = siteSettings.GROUPS.some(group => group.id === req.query.grupo)
+    ? req.query.grupo
+    : siteSettings.GROUPS[0].id;
+
+  res.render("admin_settings", {
+    title: "Configurações do site",
+    groups: siteSettings.GROUPS.map(group => ({
+      ...group,
+      is_active: group.id === active,
+    })),
+    // precisa chamar "group": é o nome que o partial usa no campo oculto que
+    // diz ao servidor qual grupo está sendo salvo
+    group: active,
+    fields: siteSettings.fieldsOf(active),
+    saved: req.query.salvo === "1",
   });
 }
 
 function stats(req, res) {
   res.render("stats", {
-    title: "Stats"
+    title: "Estatísticas"
   });
 }
 
 async function banned(req, res) {
   res.render("banned", {
-    title: "Banned link",
+    title: "Link bloqueado",
   });
 }
 
 async function report(req, res) {
-  if (!env.REPORT_EMAIL) {
+  if (!siteSettings.get("report_email")) {
     res.redirect("/");
     return;
   }
   res.render("report", {
-    title: "Report abuse",
+    title: "Denunciar abuso",
   });
 }
 
 async function resetPassword(req, res) {
   res.render("reset_password", {
-    title: "Reset password",
+    title: "Redefinir senha",
   });
 }
 
@@ -110,26 +226,38 @@ async function resetPasswordSetNewPassword(req, res) {
 
   
   res.render("reset_password_set_new_password", {
-    title: "Reset password",
+    title: "Redefinir senha",
     ...(res.locals.token_verified && { reset_password_token }),
   });
 }
 
 async function verifyChangeEmail(req, res) {
   res.render("verify_change_email", {
-    title: "Verifying email",
+    title: "Confirmando e-mail",
   });
 }
 
 async function verify(req, res) {
   res.render("verify", {
-    title: "Verify",
+    title: "Confirmando conta",
   });
 }
 
 async function terms(req, res) {
   res.render("terms", {
-    title: "Terms of Service",
+    title: "Termos de uso",
+  });
+}
+
+async function privacy(req, res) {
+  res.render("privacy", {
+    title: "Política de privacidade",
+  });
+}
+
+async function cookies(req, res) {
+  res.render("cookies", {
+    title: "Política de cookies",
   });
 }
 
@@ -147,7 +275,7 @@ async function confirmLinkDelete(req, res) {
   if (!link) {
     return res.render("partials/links/dialog/message", {
       layout: false,
-      message: "Could not find the link."
+      message: "Link não encontrado."
     });
   }
   res.render("partials/links/dialog/delete", {
@@ -164,7 +292,7 @@ async function confirmLinkBan(req, res) {
   });
   if (!link) {
     return res.render("partials/links/dialog/message", {
-      message: "Could not find the link."
+      message: "Link não encontrado."
     });
   }
   res.render("partials/links/dialog/ban", {
@@ -178,7 +306,7 @@ async function confirmUserDelete(req, res) {
   if (!user) {
     return res.render("partials/admin/dialog/message", {
       layout: false,
-      message: "Could not find the user."
+      message: "Usuário não encontrado."
     });
   }
   res.render("partials/admin/dialog/delete_user", {
@@ -193,7 +321,7 @@ async function confirmUserBan(req, res) {
   if (!user) {
     return res.render("partials/admin/dialog/message", {
       layout: false,
-      message: "Could not find the user."
+      message: "Usuário não encontrado."
     });
   }
   res.render("partials/admin/dialog/ban_user", {
@@ -225,7 +353,7 @@ async function confirmDomainDelete(req, res) {
     user_id: req.user.id
   });
   if (!domain) {
-    throw new utils.CustomError("Could not find the domain.", 400);
+    throw new utils.CustomError("Domínio não encontrado.", 400);
   }
   res.render("partials/settings/domain/delete", {
     ...utils.sanitize.domain(domain)
@@ -237,7 +365,7 @@ async function confirmDomainBan(req, res) {
     id: req.query.id
   });
   if (!domain) {
-    throw new utils.CustomError("Could not find the domain.", 400);
+    throw new utils.CustomError("Domínio não encontrado.", 400);
   }
   const hasUser = !!domain.user_id;
   const hasLink = await query.link.find({ domain_id: domain.id });
@@ -254,7 +382,7 @@ async function confirmDomainDeleteAdmin(req, res) {
     id: req.query.id
   });
   if (!domain) {
-    throw new utils.CustomError("Could not find the domain.", 400);
+    throw new utils.CustomError("Domínio não encontrado.", 400);
   }
   const hasLink = await query.link.find({ domain_id: domain.id });
   res.render("partials/admin/dialog/delete_domain", {
@@ -265,21 +393,21 @@ async function confirmDomainDeleteAdmin(req, res) {
 }
 
 async function getReportEmail(req, res) {
-  if (!env.REPORT_EMAIL) {
-    throw new utils.CustomError("No report email is available.", 400);
+  if (!siteSettings.get("report_email")) {
+    throw new utils.CustomError("Nenhum e-mail de denúncias está configurado.", 400);
   }
   res.render("partials/report/email", {
-    report_email_address: env.REPORT_EMAIL.replace("@", "[at]")
+    report_email_address: String(siteSettings.get("report_email")).replace("@", "[at]")
   });
 }
 
 async function getSupportEmail(req, res) {
-  if (!env.CONTACT_EMAIL) {
-    throw new utils.CustomError("No support email is available.", 400);
+  if (!siteSettings.get("contact_email")) {
+    throw new utils.CustomError("Nenhum e-mail de suporte está configurado.", 400);
   }
   await utils.sleep(500);
   res.render("partials/support_email", {
-    email: env.CONTACT_EMAIL,
+    email: siteSettings.get("contact_email"),
   });
 }
 
@@ -308,6 +436,7 @@ module.exports = {
   addDomainAdmin,
   addDomainForm,
   admin,
+  adminSettings,
   banned,
   confirmDomainBan,
   confirmDomainDelete,
@@ -316,6 +445,7 @@ module.exports = {
   confirmLinkDelete,
   confirmUserBan,
   confirmUserDelete,
+  cookies,
   createAdmin,
   createUser,
   getReportEmail,
@@ -325,7 +455,9 @@ module.exports = {
   linkEditAdmin,
   login,
   logout,
+  links,
   notFound,
+  privacy,
   report,
   resetPassword,
   resetPasswordSetNewPassword,

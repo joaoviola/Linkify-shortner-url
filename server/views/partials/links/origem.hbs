@@ -1,0 +1,52 @@
+{{!--
+  De onde vêm os cliques, somando todos os links da conta.
+
+  Antes essa resposta só existia dentro das estatísticas de um link, num mapa
+  colorido: para saber de onde vinha o público era preciso abrir link por link
+  e somar na cabeça.
+
+  O bloco inteiro é trocado a cada 15 segundos — é o que faz um clique
+  recebido agora aparecer aqui sem recarregar a página.
+--}}
+<div class="origem-head">
+  <h2>De onde vêm os cliques</h2>
+  <span class="origem-periodo">últimos 30 dias</span>
+</div>
+
+{{#if paises.length}}
+  <ul class="origem-lista">
+    {{#each paises}}
+      <li class="origem-item {{#if desconhecido}}origem-item-indefinido{{/if}}">
+        <span class="origem-bandeira" aria-hidden="true">{{bandeira}}</span>
+        <span class="origem-nome">{{nome}}</span>
+        {{!-- a barra dá a leitura da proporção sem precisar comparar números --}}
+        <span class="origem-barra" aria-hidden="true">
+          <span class="origem-barra-fill" style="width: {{proporcao}}%"></span>
+        </span>
+        <span class="origem-cliques">{{cliques}}</span>
+        <span class="origem-pct">{{porcentagem}}%</span>
+      </li>
+    {{/each}}
+  </ul>
+
+  {{#if so_indefinidos}}
+    {{!--
+      Caso real e confuso: todos os cliques sem país.
+
+      Acontece quando quem clica está na mesma máquina ou na mesma rede local
+      do servidor — um IP privado não pertence a país nenhum, não há o que
+      consultar. Sem esta explicação a tela parece quebrada, quando na verdade
+      está dizendo a verdade sobre os dados que tem.
+    --}}
+    <p class="origem-aviso">
+      Nenhum clique pôde ser localizado ainda. Isso é normal enquanto você
+      testa pelo próprio computador: um endereço de rede local não pertence a
+      país nenhum. Cliques vindos da internet aparecem aqui com o país.
+    </p>
+  {{/if}}
+{{else}}
+  <p class="origem-vazio">
+    Nenhum clique registrado nos últimos 30 dias. Compartilhe um link para
+    começar a ver de onde vem o seu público.
+  </p>
+{{/if}}

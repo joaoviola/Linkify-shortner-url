@@ -42,6 +42,9 @@ async function add(params, user) {
     password: params.password,
     ...(params.role && { role: params.role }),
     ...(params.verified !== undefined && { verified: params.verified }),
+    // o nome vem do formulário de criar conta; sem esta linha o campo era
+    // preenchido na tela, validado, e descartado silenciosamente aqui
+    ...(params.name !== undefined && { name: params.name }),
     verification_token: randomUUID(),
     verification_expires: utils.dateToUTC(addMinutes(new Date(), 60))
   };
