@@ -24,7 +24,20 @@ function error(error, req, res, _next) {
   }
 
   if (req.isHTML) {
-    res.render("error", {
+    /**
+     * Página inteira de erro: vai com o código HTTP real.
+     *
+     * Antes saía 200 em tudo, inclusive em "Acesso não autorizado". O
+     * navegador mostra o conteúdo de qualquer forma, então na tela não se
+     * notava — mas para todo o resto a resposta mentia: monitoramento
+     * marcava como sucesso, scanner de segurança não via a negativa, e
+     * buscador tratava a página de erro como conteúdo válido para indexar.
+     *
+     * O caminho de cima, com req.viewTemplate, continua em 200 de propósito:
+     * ali a resposta é um pedaço de tela trocado pelo htmx, que ignora 4xx e
+     * deixaria o formulário mudo, sem mostrar o motivo da recusa.
+     */
+    res.status(statusCode).render("error", {
       // CustomError é erro previsto, com mensagem escrita para o usuário ler —
       // mostrar ajuda quem está usando e quem está depurando. Erro inesperado
       // continua genérico, para não vazar detalhes internos na tela.
